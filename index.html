@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f172a">
-<title>الخرائط الميدانية</title>
+<title>مَسّاح GIS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -24,10 +24,8 @@ button.bad{background:var(--bad);border-color:var(--bad)}
 button.on{background:var(--warn);border-color:var(--warn);color:#1c1917}
 input,textarea,select{width:100%}
 .glass{background:rgba(15,23,42,.92);backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.35)}
-header{position:fixed;z-index:1000;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;border-radius:16px;padding:8px;display:flex;gap:8px;align-items:center}
-header select{flex:1;min-width:0;font-weight:700}
-#gps{position:fixed;z-index:999;top:calc(74px + env(safe-area-inset-top));right:8px;border-radius:99px;padding:6px 12px;font-size:12px}
-.fabs{position:fixed;z-index:999;left:8px;top:calc(114px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
+#gps{position:fixed;z-index:999;top:calc(8px + env(safe-area-inset-top));right:8px;border-radius:99px;padding:6px 12px;font-size:12px}
+.fabs{position:fixed;z-index:999;left:8px;top:calc(8px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
 .fabs button{width:46px;height:46px;padding:0;font-size:20px;border-radius:14px}
 nav{position:fixed;z-index:1001;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
 nav button{background:transparent;border-color:transparent;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px}
@@ -53,7 +51,6 @@ nav button.act{background:var(--card);border-color:var(--pri)}
 #banner span{white-space:pre-line;flex:1 1 100%;line-height:1.6;max-height:4.8em;overflow:auto;padding:0 4px}
 #banner button{flex:1;padding:8px}
 #banner [hidden]{display:none}
-body.tool header{visibility:hidden}
 body.tool #gps{top:calc(var(--bar,130px) + env(safe-area-inset-top))}
 body.tool .fabs{top:calc(var(--bar,130px) + env(safe-area-inset-top))}
 .item.sel{border-color:var(--pri);background:var(--card)}
@@ -84,16 +81,39 @@ input[type=color]{height:44px;padding:4px}
 #modal td,#modal th{border:1px solid var(--line);padding:4px;text-align:center}
 #modal .live{margin-top:8px;padding:10px;border:1px solid var(--pri);border-radius:12px;font-size:13px;line-height:1.7}
 #modal img{width:100%;border-radius:12px;margin-top:8px}
+/* هوية البرنامج وشريط التحرير */
+.dsrow{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-top:8px;border-radius:10px;background:#0b3b46;border:1px solid #155e63}
+.dsrow b{flex:1;font-size:13px}.dsrow small{color:var(--mut);font-weight:400}
+.dsrow input{width:20px;height:20px;flex:none}.dsrow button{padding:6px 10px}
+.item.sub{margin-inline-start:14px}
+#tree .dsrow{margin-top:4px;padding:6px 10px;cursor:pointer}#tree .sub{margin-inline-start:14px}
+#tree .leaf{margin-inline-start:34px;padding:5px 8px;border-inline-start:2px solid var(--line);font-size:13px;cursor:pointer}
+#editbar{position:fixed;z-index:998;left:6px;right:6px;bottom:calc(74px + env(safe-area-inset-bottom));border-radius:14px;padding:6px}
+#editbar[hidden]{display:none}
+#editbar .row{margin-bottom:6px}#editbar select{padding:7px;font-size:13px;flex:1;min-width:0}
+#editbar .tools{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#editbar .tools button{padding:4px 0;font-size:10px;display:flex;flex-direction:column;align-items:center;border-radius:10px}
+#editbar .tools button[hidden]{display:none}
+#editbar .tools span{font-size:17px}
+button:disabled{opacity:.35}
+body.editing .leaflet-bottom{bottom:210px}
+.mover{width:40px;height:40px;border-radius:50%;background:#00e5ff;color:#000;border:3px solid #fff;font:700 22px/34px sans-serif;text-align:center;box-shadow:0 2px 10px #0008}
+.mid{width:14px;height:14px;margin:2px;border-radius:50%;background:#fff;border:2px solid #00b8d4;opacity:.9}
+#table{position:fixed;inset:0;z-index:1500;background:var(--bg);display:none;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
+#table .thead,#table .tfoot{display:flex;gap:8px;align-items:center;padding:6px 0}
+#table .thead b{flex:1}#table .tfoot{justify-content:center}
+#tblBody{flex:1;overflow:auto}
+#tblBody table{border-collapse:collapse;font-size:12px;min-width:100%}
+#tblBody th,#tblBody td{border:1px solid var(--line);padding:3px;white-space:nowrap}
+#tblBody th{background:#0b3b46;position:sticky;top:0;padding:8px;cursor:pointer}
+#tblBody input{min-width:110px;border:0;border-radius:4px;padding:6px}
+#tblBody button{padding:5px 8px}#tblBody .geo{color:var(--mut);font-size:11px}
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="cross">⌖</div>
 
-<header class="glass">
-  <select id="projSel" aria-label="المشروع"></select>
-  <button class="pri" id="btnNewProj">＋ مشروع</button>
-</header>
 <div id="gps" class="glass">📡 بانتظار الموقع…</div>
 
 <div class="fabs">
@@ -154,29 +174,23 @@ input[type=color]{height:44px;padding:4px}
 </section>
 
 <!-- لوحة المشروع -->
-<section class="sheet glass" id="s-draw">
-  <h3>رسم جديد <small class="mut">طبقات Shapefile</small></h3>
+<section class="sheet glass" id="s-layers">
+  <h3>🗂️ الطبقات <small class="mut">جدول المحتويات</small></h3>
   <div class="grid">
-    <button class="pri" id="newLayerBtn">＋ طبقة جديدة</button>
-    <button class="pri" data-import-shp>📥 تحميل Shapefile</button>
+    <button class="pri" id="newSetBtn">＋ Feature Dataset</button>
+    <button class="pri" id="newLayerBtn">＋ Feature Class</button>
+    <button data-import-shp>📥 تحميل Shapefile</button>
+    <button id="expLayers">🗂️ تصدير الكل</button>
   </div>
   <div id="layerList"></div>
-  <div class="grid" style="margin-top:10px">
-    <button id="drawHere">🚶 رأس من موقعي</button>
-    <button id="drawCenter">⌖ من مركز الشاشة</button>
-    <button id="drawCoord">⌨️ بإحداثيات</button>
-    <button id="drawUndo">↩️ تراجع</button>
-    <button class="on" id="drawFinish">💾 حفظ المعلم</button>
-    <button class="bad" id="drawCancel">مسح الرسم الحالي</button>
-    <button id="snapBtn">🧲 الالتقاط: مفعل</button>
-    <button id="expLayers">🗂️ تصدير كل الطبقات</button>
-  </div>
   <div id="vertices"></div>
 </section>
 
 <section class="sheet glass" id="s-project">
-  <h3>المشروع والملفات</h3>
-  <div class="grid">
+  <h3>📁 المشروع <small class="mut">مَسّاح GIS</small></h3>
+  <div class="row"><select id="projSel" aria-label="المشروع" style="flex:1;min-width:0;font-weight:700"></select><button class="pri" id="btnNewProj" style="flex:none">＋ مشروع</button></div>
+  <div id="tree"></div>
+  <div class="grid" style="margin-top:10px">
     <button class="pri full" data-import-shp>📥 تحميل Shapefile / GeoJSON</button>
     <button class="pri full" id="btnImport">📂 تحميل KML / KMZ / GPX</button>
     <button class="pri full" id="btnExcel">📊 تحميل نقاط من Excel / CSV</button>
@@ -200,12 +214,38 @@ input[type=color]{height:44px;padding:4px}
   </div>
 </section>
 
+<div id="editbar" class="glass" hidden>
+  <div class="row"><select id="edLayer" aria-label="الكلاس"></select><select id="edType" aria-label="نوع الرسم"></select></div>
+  <div class="tools">
+    <button data-tool="create"><span>✏️</span>رسم</button>
+    <button data-tool="select"><span>👆</span>تحديد</button>
+    <button data-tool="move"><span>✥</span>نقل</button>
+    <button data-tool="verts"><span>◇</span>رؤوس</button>
+    <button id="edInfo" data-need><span>📝</span>بيانات</button>
+    <button id="edCopy" data-need><span>⧉</span>نسخ</button>
+    <button id="edDel" data-need><span>🗑️</span>حذف</button>
+    <button id="edUndo"><span>↶</span>تراجع</button>
+    <button id="edRedo"><span>↷</span>إعادة</button>
+    <button id="edTable"><span>📊</span>الجدول</button>
+    <button id="drawHere"><span>🚶</span>موقعي</button>
+    <button id="drawCenter"><span>⌖</span>المركز</button>
+    <button id="drawCoord"><span>⌨️</span>إحداثي</button>
+    <button id="snapBtn"><span>🧲</span>التقاط</button>
+    <button id="drawUndo" hidden></button>
+  </div>
+</div>
+<div id="table">
+  <div class="thead"><b id="tblTitle"></b><button id="tblField">＋ حقل</button><button class="on" id="tblClose">✔️ تم</button></div>
+  <div id="tblBody"></div>
+  <div class="tfoot"><button id="tblPrev">‹ السابق</button><span id="tblPage"></span><button id="tblNext">التالي ›</button></div>
+</div>
+
 <nav class="glass">
   <button data-s="project"><span>📁</span>المشروع</button>
+  <button data-s="layers"><span>🗂️</span>الطبقات</button>
   <button data-s="points"><span>📌</span>النقاط</button>
   <button data-s="add"><span>➕</span>إضافة</button>
   <button data-s="measure"><span>📐</span>القياس</button>
-  <button data-s="draw"><span>✏️</span>رسم جديد</button>
 </nav>
 
 <input type="file" id="fileKml" hidden>
@@ -380,6 +420,7 @@ function renderAll() {
   const p = proj();
   $("projSel").innerHTML = state.projects.map(x => `<option value="${x.id}">${esc(x.name)} (${x.points.length})</option>`).join("");
   $("projSel").value = p.id;
+  renderTree();
   gPoints.clearLayers(); gShapes.clearLayers(); markers.clear(); cluster?.clearLayers();
   /* التجميع بالأعداد دائماً على كل الأجهزة */
   const grouped = !!cluster;
@@ -652,23 +693,33 @@ function refreshBar() {
   }
   if (mode === "draw") {
     const l = activeDraw(); if (!l) return;
+    if (draft.tool !== "create") {
+      const f = selected(), tips = {select: "اضغط على معلم لتحديده", move: "حدد معلماً ثم اسحب المقبض ✥", verts: "حدد معلماً: اسحب الرأس، الدائرة البيضاء تضيف رأساً، واضغط الرأس لحذفه"};
+      return showBanner(`${l.name}: ${f ? `المحدد «${featureName(f, 0)}»\n${metricsText(l, f.g)}\n` : ""}${tips[draft.tool]}`, {undo: true});
+    }
     const c = draft.pts.at(-1), u = c && toUTM(c.lat, c.lng);
-    const how = l.geom === "point" ? "اضغط لوضع نقطة" : l.geom === "line" ? "اضغط لإضافة رؤوس الخط ثم «حفظ»" : "اضغط لإضافة الرؤوس، واضغط الرأس الأول أو «حفظ»";
-    return showBanner(`✏️ ${l.name}: ${how} (${draft.pts.length})${c ? `\n\u2066${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}${u ? ` | E ${u.e.toFixed(1)} N ${u.n.toFixed(1)}` : ""}\u2069` : ""}`, {undo: l.geom !== "point", save: l.geom !== "point"});
+    const how = draft.ctype === "free" ? "ارسم بإصبعك على الخريطة" : draft.ctype === "rect" ? "اضغط ركنين متقابلين" : draft.ctype === "circle" ? "اضغط المركز ثم نقطة على المحيط" : l.geom === "point" ? "اضغط لوضع نقطة" : l.geom === "line" ? "اضغط لإضافة رؤوس الخط ثم «حفظ»" : "اضغط لإضافة الرؤوس، واضغط الرأس الأول أو «حفظ»";
+    return showBanner(`✏️ ${l.name}: ${how} (${draft.pts.length})${c ? `\n\u2066${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}${u ? ` | E ${u.e.toFixed(1)} N ${u.n.toFixed(1)}` : ""}\u2069` : ""}`, {undo: true, save: ["line", "polygon"].includes(draft.ctype)});
   }
   showBanner(modeText);
 }
 function setMode(m, text, id) {
   mode = m; moveId = id || null; modeText = text || "";
   $("addTap").classList.toggle("on", m === "add");
-  updateCross();
+  updateCross(); updateFree(); renderEditBar();
   if (m) refreshBar(); else { hideBanner(); updateGuide(); }
 }
-const updateCross = () => $("cross").style.display = ["add", "measure", "draw"].includes(sheet) || mode === "measure" || mode === "draw" ? "block" : "none";
-$("bannerBtn").onclick = () => { if (mode) { setMode(null); openSheet(null); } else stopRoute(); };
+const updateCross = () => $("cross").style.display = ["add", "measure"].includes(sheet) || mode === "measure" || (mode === "draw" && draft.tool === "create" && draft.ctype !== "free") ? "block" : "none";
+$("bannerBtn").onclick = () => {
+  if (!mode) return stopRoute();
+  const editing = mode === "draw"; setMode(null); openSheet(null);
+  if (editing) { renderLayers(); drawDraft(); }
+};
 $("barUndo").onclick = () => $(mode === "draw" ? "drawUndo" : "mUndo").click();
+/* تحديث أزرار المحرر بعد تغير الأداة */
 $("barSave").onclick = () => mode === "draw" ? finishDraft() : calculate();
 map.on("click", e => {
+  if (mode === "draw" && draft.ctype === "free" && draft.tool === "create") return;
   const ll = e.latlng.wrap();
   if (mode === "measure") addVertex(ll);
   else if (mode === "draw") addDraft(ll);
@@ -685,7 +736,8 @@ function openSheet(name) {
   document.querySelectorAll(".sheet").forEach(s => s.classList.toggle("open", s.id === "s-" + name));
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("act", b.dataset.s === name));
   if (name === "measure") setMode("measure");
-  if (name === "draw") { if (activeDraw() && draft.pts.length) setMode("draw"); renderLayerList(); }
+  if (name === "layers") renderLayerList();
+  if (name === "project") renderTree();
   updateCross();
   if (name === "points") renderList();
 }
@@ -946,7 +998,7 @@ function parseKML(text) {
   });
   return {points, shapes};
 }
-$("btnImport").onclick = () => $("fileKml").click();
+$("btnImport").onclick = async () => { if (await ensureStructure()) pickAfterWizard("fileKml"); };
 $("fileKml").onchange = async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;
   try {
@@ -962,11 +1014,12 @@ $("fileKml").onchange = async e => {
     if (!data.points.length && !data.shapes.length) throw new Error("لم يتم العثور على نقاط");
     const base = file.name.replace(/\.(kml|kmz|gpx)$/i, "");
     const r = await dialog(`وُجدت ${data.points.length} نقطة و ${data.shapes.length} شكل`, [{name: "name", label: "اسم المشروع الجديد", value: base}],
-      [{id: "new", text: "مشروع جديد", cls: "pri"}, {id: "add", text: "دمج بالحالي"}, {id: null, text: "إلغاء"}]);
+      [{id: "add", text: "إلى المشروع الحالي", cls: "pri"}, {id: "new", text: "مشروع جديد"}, {id: null, text: "إلغاء"}]);
     if (!r) return;
-    if (r.action === "new") { const p = newProject(r.name || base); state.projects.push(p); state.current = p.id; }
-    proj().points.push(...data.points); proj().shapes.push(...data.shapes);
-    save(); renderAll(); openSheet(null); fitAll(); toast("✅ تم التحميل");
+    if (r.action === "new") { const p = newProject(r.name || base); state.projects.push(p); await switchProject(p.id); newSet("المجموعة الأساسية"); }
+    if (data.points.length) await placePoints(data.points, base);
+    proj().shapes.push(...data.shapes);
+    save(); renderAll(); renderLayers(); openSheet(null); fitAll(); toast("✅ تم التحميل");
   } catch (err) { toast("⚠️ " + err.message, 4000); }
 };
 function fitAll() {
@@ -1026,6 +1079,7 @@ $("fileJson").onchange = async e => {
         if (/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(img || "")) { shot = uid(); dbSet("shot:" + shot, img); }
         return {...s, id: uid(), shot};
       }),
+      datasets: (p.datasets || []).map(d => ({...d, name: String(d.name)})),
       layers: (p.layers || []).filter(l => ["point", "line", "polygon"].includes(l.geom)).map(l => {
         const n = uid() + Math.random().toString(36).slice(2, 5), list = data.layerData?.[l.id] || [];
         LD.set(n, list); dbSet("layer:" + n, list);
@@ -1039,17 +1093,13 @@ $("fileJson").onchange = async e => {
 /* ========== المشاريع ========== */
 async function switchProject(id) {
   state.current = id; stopRoute(); measure.id = null; measure.pts = []; measure.closed = false;
-  draft = {layerId: null, pts: [], editing: null}; if (mode) setMode(null);
+  draft = emptyDraft(); undoLog = []; redoLog = []; if (mode) setMode(null);
   await loadLayers();
   save(); drawMeasure(); drawDraft(); renderAll(); renderLayers();
   if (proj().points.length || proj().shapes.length || layerCoords().length) fitAll();
 }
 $("projSel").onchange = e => switchProject(e.target.value);
-$("btnNewProj").onclick = async () => {
-  const r = await dialog("مشروع جديد", [{name: "name", label: "اسم المشروع", value: "مشروع " + (state.projects.length + 1)}]);
-  if (!r) return;
-  const p = newProject(r.name.trim() || "مشروع"); state.projects.push(p); switchProject(p.id);
-};
+$("btnNewProj").onclick = () => projectWizard(true);
 $("renProj").onclick = async () => {
   const r = await dialog("تعديل اسم المشروع", [{name: "name", label: "الاسم", value: proj().name}]);
   if (r && r.name.trim()) { proj().name = r.name.trim(); save(); renderAll(); }
@@ -1226,8 +1276,32 @@ function rowsToPoints(rows, opt) {
   return {points, bad};
 }
 
+/* فتح منتقي الملفات يحتاج ضغطة مباشرة بعد أي نافذة */
+async function pickAfterWizard(id) {
+  if (navigator.userActivation?.isActive ?? true) return $(id).click();
+  if (await dialog("اختيار الملف", [], [{id: "ok", text: "📂 اختر الملف", cls: "pri"}, {id: null, text: "إلغاء"}])) $(id).click();
+}
+/* وجهة النقاط المحملة: قائمة النقاط أو كلاس نقاط */
+async function placePoints(points, base) {
+  const classes = layersOf().filter(l => l.geom === "point");
+  const r = await dialog(`أين تُحفظ ${points.length} نقطة؟`, [{name: "to", label: "الوجهة", type: "select", value: "list",
+    options: [["list", "📌 قائمة النقاط (تجميع وملاحة وصور)"], ...classes.map(l => [l.id, "كلاس: " + l.name]), ["new", "＋ كلاس نقاط جديد باسم الملف"]]}], [{id: "ok", text: "حفظ", cls: "pri"}]);
+  const to = r?.to || "list";
+  if (to === "list") return void proj().points.push(...points);
+  const l = to === "new" ? newLayer(base, "point") : classes.find(x => x.id === to);
+  points.forEach(q => {
+    const props = {NAME: q.name};
+    if (q.kind) props["النوع"] = q.kind; if (q.phone) props["الهاتف"] = q.phone; if (q.note) props["الوصف"] = q.note;
+    String(q.attrs || "").split("\n").forEach(line => { const i = line.indexOf(":"); if (i > 0) props[line.slice(0, i).trim()] = line.slice(i + 1).trim(); });
+    if (q.alt != null) props.ALT = q.alt;
+    feats(l).push({id: newId(), g: {lat: q.lat, lng: q.lng}, props});
+  });
+  l.fields = [...new Set([...l.fields, ...feats(l).flatMap(f => Object.keys(f.props))])].filter(k => k !== "NAME");
+  saveLayer(l); save();
+}
+
 /* ========== استيراد Excel ========== */
-$("btnExcel").onclick = () => window.XLSX ? $("fileXlsx").click() : toast("مكتبة Excel لم تحمل، تأكد من الإنترنت");
+$("btnExcel").onclick = async () => { if (!window.XLSX) return toast("مكتبة Excel لم تحمل، تأكد من الإنترنت"); if (await ensureStructure()) pickAfterWizard("fileXlsx"); };
 $("fileXlsx").onchange = async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;
   try {
@@ -1260,16 +1334,16 @@ $("fileXlsx").onchange = async e => {
       {name: "south", label: "نصف الكرة", type: "select", value: "0", options: [["0", "شمالي"], ["1", "جنوبي"]]},
       sel("alt", "الارتفاع"), sel("note", "الملاحظات"), sel("kind", "النوع"), sel("phone", "الهاتف"),
       {name: "swap", label: looksSwapped ? "⚠️ يبدو أن العرض والطول معكوسان" : "تبديل العرض والطول", type: "select", value: looksSwapped ? "1" : "0", options: [["0", "بدون تبديل"], ["1", "بدّل بينهما"]]}],
-      [{id: "new", text: "مشروع جديد", cls: "pri"}, {id: "add", text: "دمج بالحالي"}, {id: null, text: "إلغاء"}]);
+      [{id: "add", text: "إلى المشروع الحالي", cls: "pri"}, {id: "new", text: "مشروع جديد"}, {id: null, text: "إلغاء"}]);
     if (!r) return;
     const opt = {headerRow: row, mode: r.mode, utmZone: +r.utmZone, south: r.south === "1", swap: r.swap === "1"};
     ["name", "lat", "lng", "pair", "e", "n", "zone", "alt", "note", "kind", "phone"].forEach(k => opt[k] = +r[k]);
     const {points, bad} = rowsToPoints(rows, opt);
     if (!points.length) throw new Error("لم تُقرأ أي نقطة، راجع مطابقة الأعمدة");
     if (!(await dialog(`ستضاف ${points.length} نقطة` + (bad.length ? ` — رُفض ${bad.length} صف: ${bad.slice(0, 15).join("، ")}${bad.length > 15 ? "…" : ""}` : ""), [], [{id: "ok", text: "متابعة", cls: "pri"}, {id: null, text: "إلغاء"}]))) return;
-    if (r.action === "new") { const p = newProject(file.name.replace(/\.\w+$/, "")); state.projects.push(p); state.current = p.id; }
-    proj().points.push(...points);
-    save(); renderAll(); openSheet(null); fitAll(); toast(`✅ تم تحميل ${points.length} نقطة`);
+    if (r.action === "new") { const p = newProject(file.name.replace(/\.\w+$/, "")); state.projects.push(p); await switchProject(p.id); newSet("المجموعة الأساسية"); }
+    await placePoints(points, file.name.replace(/\.\w+$/, ""));
+    save(); renderAll(); renderLayers(); openSheet(null); fitAll(); toast(`✅ تم تحميل ${points.length} نقطة`);
   } catch (err) { toast("⚠️ " + err.message, 4000); }
 };
 
@@ -1491,12 +1565,9 @@ function shpFiles(type, geoms) {
 }
 const WGS_WKT = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
 const utmWkt = (z, south) => `PROJCS["WGS_1984_UTM_Zone_${z}${south ? "S" : "N"}",${WGS_WKT},PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",${south ? "10000000.0" : "0.0"}],PARAMETER["Central_Meridian",${z * 6 - 183}.0],PARAMETER["Scale_Factor",0.9996],PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]`;
-async function buildShapefile(p, layers, first, useUTM) {
-  let project = xyOf, wkt = WGS_WKT;
-  if (useUTM) {
-    const u = toUTM(first.lat, first.lng), south = u.hemi === "S";
-    project = c => proj4("WGS84", utmDef(u.zone, south), [c.lng, c.lat]); wkt = utmWkt(u.zone, south);
-  }
+async function buildShapefile(p, layers, first, choice) {
+  const common = choice === "utm" ? "utm" + toUTM(first.lat, first.lng).zone : "wgs";
+  const {project, wkt} = projection(common);
   const zip = new JSZip();
   const layer = (name, type, items, geom, fields, record) => {
     if (!items.length) return;
@@ -1514,13 +1585,20 @@ async function buildShapefile(p, layers, first, useUTM) {
   /* الحلقة الخارجية للمضلع في Shapefile باتجاه عقارب الساعة */
   layer("polygons", 5, p.shapes.filter(s => s.type === "area"), s => orient(closeRing(s.coords).map(project), false), fields, record);
   const names = new Set(["points", "lines", "polygons"]);
-  layers.forEach(l => { let base = fileSafe(l.name).trim() || "layer"; for (let i = 2; names.has(base.toLowerCase()); i++) base = `${fileSafe(l.name)}_${i}`; names.add(base.toLowerCase()); addLayerToZip(zip, l, base, project, wkt); });
+  layers.forEach(l => {
+    const d = setsOf().find(x => x.id === l.ds), dir = d ? (fileSafe(d.name).trim() || "dataset") + "/" : "";
+    let base = dir + (fileSafe(l.name).trim() || "layer");
+    for (let i = 2; names.has(base.toLowerCase()); i++) base = `${dir}${fileSafe(l.name)}_${i}`;
+    names.add(base.toLowerCase());
+    const own = choice === "set" ? projection(d?.crs || "wgs") : {project, wkt};
+    addLayerToZip(zip, l, base, own.project, own.wkt);
+  });
   return zip.generateAsync({type: "blob", compression: "DEFLATE"});
 }
 $("expShp").onclick = () => exportShp(layersOf(), proj().name, true);
 
 /* ========== تدوير الخريطة بإصبعين ========== */
-const APP_VERSION = "1.3";
+const APP_VERSION = "1.4";
 $("ver").textContent = "الإصدار " + APP_VERSION;
 const canRotate = typeof map.setBearing === "function";
 const northIcon = () => $("btnNorth").firstElementChild.style.cssText = `display:inline-block;transform:rotate(${canRotate ? map.getBearing() : 0}deg)`;
@@ -1536,25 +1614,33 @@ function rotationUI() {
 }
 $("rotLock").onclick = () => { state.settings.rotate = state.settings.rotate === false; save(); rotationUI(); };
 
-/* ========== طبقات الرسم و Shapefile (أسلوب ArcMap) ========== */
-const LD = new Map(); /* معالم كل طبقة، تحفظ منفصلة عن حالة التطبيق */
+/* ========== هيكل المشروع: مشروع ← Feature Dataset ← Feature Class ========== */
+const LD = new Map(); /* معالم كل كلاس، تحفظ منفصلة عن حالة التطبيق */
 const GEOM = {point: "نقاط", line: "خطوط", polygon: "مضلعات"};
+const GICON = {point: "📍", line: "〰️", polygon: "⬛"};
 const PALETTE = ["#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777"];
+const CRS = [["wgs", "WGS84 جغرافي"], ["utm37", "UTM 37N"], ["utm38", "UTM 38N"], ["utm39", "UTM 39N"]];
+const CTYPES = {point: [["point", "📍 نقطة"]], line: [["line", "〰️ خط"], ["free", "✍️ خط حر"]], polygon: [["polygon", "⬠ مضلع"], ["rect", "▭ مستطيل"], ["circle", "◯ دائرة"], ["free", "✍️ مضلع حر"]]};
 const shpPane = map.createPane("shp", map.getPane("overlayPane").parentElement);
 shpPane.style.zIndex = 350;
 const shpRenderer = L.canvas({pane: "shp", padding: .5, tolerance: 8});
 const gLayers = L.layerGroup().addTo(map), gDraft = L.layerGroup().addTo(map);
-let draft = {layerId: null, pts: [], editing: null}, snapOn = true;
+const emptyDraft = () => ({layerId: null, pts: [], tool: "create", ctype: "polygon", sel: null});
+let draft = emptyDraft(), snapOn = true, undoLog = [], redoLog = [];
 
 const layersOf = (p = proj()) => (p.layers ||= []);
+const setsOf = (p = proj()) => (p.datasets ||= []);
 const feats = l => LD.get(l.id) || [];
 const activeDraw = () => layersOf().find(l => l.id === draft.layerId);
+const selected = () => { const l = activeDraw(); return l && feats(l).find(f => f.id === draft.sel); };
 const saveLayer = l => dbSet("layer:" + l.id, feats(l));
+const newId = () => uid() + Math.random().toString(36).slice(2, 6);
 async function loadLayers(p = proj()) {
   for (const l of layersOf(p)) if (!LD.has(l.id)) LD.set(l.id, (await dbGet("layer:" + l.id)) || []);
 }
 function flatCoords(l, f) { return l.geom === "point" ? [f.g] : l.geom === "line" ? f.g.flat() : f.g.flat(2); }
-const layerCoords = (p = proj()) => layersOf(p).filter(l => l.visible).flatMap(l => feats(l).flatMap(f => flatCoords(l, f)));
+const layerCoords = (p = proj()) => layersOf(p).filter(shown).flatMap(l => feats(l).flatMap(f => flatCoords(l, f)));
+const shown = l => l.visible && setsOf().find(d => d.id === l.ds)?.visible !== false;
 function boundsOf(coords) { const b = L.latLngBounds([]); coords.forEach(c => b.extend(c)); return b; }
 function featureMetrics(l, f) {
   if (l.geom === "line") return {length: f.g.reduce((s, part) => s + pathLength(part), 0)};
@@ -1564,92 +1650,291 @@ function featureMetrics(l, f) {
   return {area, length};
 }
 const featureName = (f, i) => String(f.props.NAME ?? f.props.Name ?? f.props.name ?? f.props["الاسم"] ?? Object.values(f.props)[0] ?? "") || "معلم " + (i + 1);
+const splitFields = t => String(t || "").split(/[,،]/).map(x => x.trim()).filter(x => x && x !== "NAME");
 
-function newLayer(name, geom, fields = []) {
-  const l = {id: uid(), name, geom, color: PALETTE[layersOf().length % PALETTE.length], visible: true, fill: true, labels: true, fields};
-  layersOf().push(l); LD.set(l.id, []); save();
+function newSet(name, crs = "wgs") { const d = {id: newId(), name, crs, visible: true}; setsOf().push(d); save(); return d; }
+function newLayer(name, geom, fields = [], ds = setsOf()[0]?.id || null) {
+  const l = {id: newId(), name, geom, ds, color: PALETTE[layersOf().length % PALETTE.length], visible: true, fill: true, labels: true, fields};
+  layersOf().push(l); LD.set(l.id, []); saveLayer(l); save();
   return l;
 }
+const crsField = v => ({name: "crs", label: "نظام الإحداثيات (للتصدير)", type: "select", value: v, options: CRS});
 
-/* ---------- العرض فوق الخريطة ---------- */
+/* معالج إنشاء المشروع: الاسم ثم المجموعة ثم الكلاسات */
+async function projectWizard(isNew) {
+  const r = await dialog(isNew ? "① مشروع جديد" : "تهيئة هيكل المشروع", [
+    ...(isNew ? [{name: "name", label: "اسم المشروع", value: "مشروع " + (state.projects.length + 1)}] : []),
+    {name: "ds", label: "② اسم مجموعة المعالم (Feature Dataset)", value: "المجموعة الأساسية"}, crsField("wgs"),
+    {name: "point", label: "③ كلاس النقاط (اتركه فارغاً لتخطيه)", value: "نقاط"},
+    {name: "line", label: "③ كلاس الخطوط", value: "خطوط"},
+    {name: "polygon", label: "③ كلاس المضلعات", value: "مضلعات"},
+    {name: "fields", label: "حقول جدول الكلاسات (افصل بفاصلة)", value: "الوصف"}],
+    [{id: "ok", text: "✅ إنشاء", cls: "pri"}, {id: null, text: "إلغاء"}]);
+  if (!r) return false;
+  if (isNew) { const p = newProject(r.name.trim() || "مشروع"); state.projects.push(p); await switchProject(p.id); }
+  const d = newSet(r.ds.trim() || "المجموعة الأساسية", r.crs);
+  ["point", "line", "polygon"].forEach(g => { if (r[g].trim()) newLayer(r[g].trim(), g, splitFields(r.fields), d.id); });
+  renderAll(); renderLayers(); openSheet("layers");
+  return true;
+}
+/* يضمن وجود هيكل قبل الرسم أو تحميل البيانات */
+const ensureStructure = async () => setsOf().length ? true : projectWizard(false);
+
+async function addSet() {
+  const r = await dialog("مجموعة معالم جديدة (Feature Dataset)", [{name: "name", label: "الاسم", value: "مجموعة " + (setsOf().length + 1)}, crsField("wgs")]);
+  if (r) { newSet(r.name.trim() || "مجموعة", r.crs); renderLayers(); }
+}
+const setOptions = () => [...setsOf().map(d => [d.id, d.name]), ["", "بدون مجموعة"]];
+async function addClass(ds, geom = "polygon") {
+  if (!(await ensureStructure())) return null;
+  const r = await dialog("كلاس جديد (Feature Class)", [{name: "name", label: "الاسم", value: "كلاس " + (layersOf().length + 1)},
+    {name: "geom", label: "نوع الهندسة", type: "select", value: geom, options: [["point", "📍 نقاط"], ["line", "〰️ خطوط"], ["polygon", "⬛ مضلعات"]]},
+    {name: "ds", label: "المجموعة", type: "select", value: ds ?? setsOf()[0]?.id ?? "", options: setOptions()},
+    {name: "fields", label: "حقول الجدول (افصل بفاصلة)", value: "الوصف"}], [{id: "ok", text: "✅ إنشاء", cls: "pri"}, {id: null, text: "إلغاء"}]);
+  if (!r) return null;
+  const l = newLayer(r.name.trim() || "كلاس", r.geom, splitFields(r.fields), r.ds || null);
+  renderLayers(); return l;
+}
+
+/* ---------- العرض: جدول المحتويات وشجرة المشروع ---------- */
 function renderLayers() {
   gLayers.clearLayers();
-  layersOf().filter(l => l.visible).forEach(l => {
+  /* المضلعات أسفل ثم الخطوط ثم النقاط، والكلاس الجاري تحريره في الأعلى */
+  const rank = l => (mode === "draw" && l.id === draft.layerId ? 10 : 0) + {polygon: 0, line: 1, point: 2}[l.geom];
+  layersOf().filter(shown).sort((x, y) => rank(x) - rank(y)).forEach(l => {
     const list = feats(l), labels = l.labels && list.length <= 150;
     list.forEach((f, i) => {
-      if (f.id === draft.editing) return;
-      const style = {pane: "shp", renderer: shpRenderer, color: l.color, weight: 3, fillColor: l.color, fillOpacity: l.geom === "point" ? .9 : l.fill ? .15 : 0, fill: l.geom !== "line"};
-      const layer = l.geom === "point" ? L.circleMarker(f.g, {...style, radius: 7, color: "#fff", weight: 2})
+      const sel = mode === "draw" && f.id === draft.sel;
+      const style = {pane: "shp", renderer: shpRenderer, color: sel ? "#00e5ff" : l.color, weight: sel ? 6 : 3, fillColor: sel ? "#00e5ff" : l.color, fillOpacity: l.geom === "point" ? .9 : sel ? .25 : l.fill ? .15 : 0, fill: l.geom !== "line"};
+      const layer = l.geom === "point" ? L.circleMarker(f.g, {...style, radius: sel ? 10 : 7, color: sel ? "#00e5ff" : "#fff", weight: sel ? 4 : 2})
         : l.geom === "line" ? L.polyline(f.g, style) : L.polygon(f.g, style);
       if (labels) layer.bindTooltip(esc(featureName(f, i)), {permanent: true, direction: "center", className: "lbl"});
-      layer.on("click", e => { if (mode) return; L.DomEvent.stopPropagation(e); editFeature(l, f); });
+      layer.on("click", e => {
+        if (mode && !(mode === "draw" && draft.tool !== "create")) return;
+        L.DomEvent.stopPropagation(e);
+        if (mode === "draw") selectFeature(l, f); else editFeature(l, f);
+      });
       layer.addTo(gLayers);
     });
   });
-  renderLayerList();
+  renderLayerList(); renderTree(); renderEditBar();
 }
+const layerRow = l => `<div class="item sub ${l.id === draft.layerId ? "sel" : ""}" data-id="${l.id}"><input type="checkbox" ${l.visible ? "checked" : ""} aria-label="إظهار"><i style="background:${safeColor(l.color)}"></i><div><b>${GICON[l.geom]} ${esc(l.name)}</b><small>${GEOM[l.geom]} — ${feats(l).length} معلم</small></div><button data-draw title="تحرير">✏️</button><button data-tbl title="الجدول">📊</button><button data-opt title="خيارات">⚙️</button></div>`;
 function renderLayerList() {
-  const list = layersOf();
-  $("layerList").innerHTML = list.map(l => `<div class="item ${l.id === draft.layerId ? "sel" : ""}" data-id="${l.id}"><input type="checkbox" ${l.visible ? "checked" : ""} aria-label="إظهار"><i style="background:${safeColor(l.color)}"></i><div><b>${esc(l.name)}</b><small>${GEOM[l.geom]} — ${feats(l).length} معلم</small></div><button data-draw title="رسم">✏️</button><button data-opt title="خيارات">⚙️</button></div>`).join("")
-    || '<p class="mut" style="padding:12px;text-align:center">لا توجد طبقات. أنشئ طبقة أو حمّل Shapefile.</p>';
+  const groups = [...setsOf(), ...(layersOf().some(l => !setsOf().some(d => d.id === l.ds)) ? [{id: "", name: "بدون مجموعة", loose: true}] : [])];
+  $("layerList").innerHTML = groups.map(d => {
+    const list = layersOf().filter(l => d.loose ? !setsOf().some(x => x.id === l.ds) : l.ds === d.id);
+    return `<div class="dsrow" data-ds="${d.id}">${d.loose ? "" : `<input type="checkbox" ${d.visible !== false ? "checked" : ""} aria-label="إظهار المجموعة">`}<b>🗂️ ${esc(d.name)} <small>${d.loose ? "" : esc(CRS.find(c => c[0] === d.crs)?.[1] || "")}</small></b>${d.loose ? "" : '<button data-add title="كلاس جديد">＋</button><button data-dsopt title="خيارات">⚙️</button>'}</div>` + list.map(layerRow).join("");
+  }).join("") || '<p class="mut" style="padding:12px;text-align:center">ابدأ بإنشاء مجموعة معالم ثم كلاس، أو حمّل Shapefile.</p>';
   renderVertices();
 }
+function renderTree() {
+  $("tree").innerHTML = `<div class="dsrow" data-go><b>📁 ${esc(proj().name)}</b></div>` + (setsOf().map(d => `<div class="dsrow sub" data-go><b>🗂️ ${esc(d.name)}</b></div>` +
+    layersOf().filter(l => l.ds === d.id).map(l => `<div class="leaf" data-go>${GICON[l.geom]} ${esc(l.name)} <small>(${feats(l).length})</small></div>`).join("")).join("") +
+    layersOf().filter(l => !setsOf().some(d => d.id === l.ds)).map(l => `<div class="leaf" data-go>${GICON[l.geom]} ${esc(l.name)} <small>(${feats(l).length})</small></div>`).join("") ||
+    '<p class="mut" style="padding:6px">لا يوجد هيكل بعد — أنشئ مجموعة معالم.</p>');
+}
+$("tree").onclick = e => { if (e.target.closest("[data-go]")) openSheet("layers"); };
 function renderVertices() {
   const l = activeDraw();
-  $("vertices").innerHTML = !l || !draft.pts.length ? "" : `<table><tr><th>#</th><th>خط العرض</th><th>خط الطول</th><th>UTM</th></tr>${draft.pts.map((c, i) => { const u = toUTM(c.lat, c.lng); return `<tr><td>${i + 1}</td><td>${c.lat.toFixed(7)}</td><td>${c.lng.toFixed(7)}</td><td>${u ? `${u.e.toFixed(1)} / ${u.n.toFixed(1)}` : ""}</td></tr>`; }).join("")}</table>`;
+  $("vertices").innerHTML = !l || !draft.pts.length ? "" : `<table><tr><th>#</th><th>Lat</th><th>Lng</th><th>UTM</th></tr>${draft.pts.slice(-100).map((c, i) => { const u = toUTM(c.lat, c.lng); return `<tr><td>${i + 1}</td><td>${c.lat.toFixed(7)}</td><td>${c.lng.toFixed(7)}</td><td>${u ? `${u.e.toFixed(1)} / ${u.n.toFixed(1)}` : ""}</td></tr>`; }).join("")}</table>`;
+}
+$("layerList").onclick = async e => {
+  const dsRow = e.target.closest(".dsrow");
+  if (dsRow) {
+    const d = setsOf().find(x => x.id === dsRow.dataset.ds); if (!d) return;
+    if (e.target.matches("input")) { d.visible = e.target.checked; save(); return renderLayers(); }
+    if (e.target.closest("[data-add]")) return addClass(d.id);
+    if (e.target.closest("[data-dsopt]")) return setOptionsDialog(d);
+    return;
+  }
+  const item = e.target.closest(".item"); if (!item) return;
+  const l = layersOf().find(x => x.id === item.dataset.id);
+  if (e.target.matches("input")) { l.visible = e.target.checked; save(); return renderLayers(); }
+  if (e.target.closest("[data-draw]")) return startDraw(l);
+  if (e.target.closest("[data-tbl]")) return openTable(l);
+  if (e.target.closest("[data-opt]")) return layerOptions(l);
+  const c = feats(l).flatMap(f => flatCoords(l, f));
+  if (!c.length) return toast("الكلاس فارغ");
+  openSheet(null); follow = false; map.fitBounds(boundsOf(c), {padding: [60, 90], maxZoom: 18, animate: false});
+};
+async function setOptionsDialog(d) {
+  const r = await dialog("خيارات المجموعة", [{name: "name", label: "الاسم", value: d.name}, crsField(d.crs)],
+    [{id: "ok", text: "💾 حفظ", cls: "pri"}, {id: "shp", text: "🗂️ تصدير المجموعة"}, {id: "del", text: "🗑️ حذف", cls: "bad"}, {id: null, text: "إغلاق"}]);
+  if (!r) return;
+  if (r.action === "del") {
+    const inside = layersOf().filter(l => l.ds === d.id);
+    if (!(await confirmBox(`حذف المجموعة "${d.name}" و ${inside.length} كلاس بداخلها؟`))) return;
+    inside.forEach(dropLayer); proj().datasets = setsOf().filter(x => x !== d); save(); return renderLayers();
+  }
+  d.name = r.name.trim() || d.name; d.crs = r.crs; save(); renderLayers();
+  if (r.action === "shp") exportShp(layersOf().filter(l => l.ds === d.id), d.name);
+}
+function dropLayer(l) {
+  if (draft.layerId === l.id) { stopEditing(); draft = emptyDraft(); }
+  proj().layers = layersOf().filter(x => x !== l); LD.delete(l.id); dbDel("layer:" + l.id); save(); gDraft.clearLayers();
+}
+async function layerOptions(l) {
+  const yesNo = (name, label, v) => ({name, label, type: "select", value: v ? "1" : "0", options: [["1", "نعم"], ["0", "لا"]]});
+  const r = await dialog("خصائص الكلاس", [{name: "name", label: "الاسم", value: l.name}, {name: "ds", label: "المجموعة", type: "select", value: l.ds || "", options: setOptions()},
+    {name: "color", label: "اللون", type: "color", value: safeColor(l.color)},
+    yesNo("fill", "تعبئة المضلعات (لا = حدود فقط)", l.fill), yesNo("labels", "إظهار الأسماء", l.labels)],
+    [{id: "ok", text: "💾 حفظ", cls: "pri"}, {id: "shp", text: "🗂️ Shapefile"}, {id: "geo", text: "🌐 GeoJSON"}, {id: "clear", text: "🧹 تفريغ المعالم"}, {id: "del", text: "🗑️ حذف الكلاس", cls: "bad"}, {id: null, text: "إغلاق"}]);
+  if (!r) return;
+  if (r.action === "del") { if (await confirmBox(`حذف الكلاس "${l.name}" بكل معالمه؟`)) { dropLayer(l); renderLayers(); } return; }
+  if (r.action === "clear") { if (await confirmBox(`حذف كل معالم "${l.name}"؟`)) { commit(l, () => LD.set(l.id, [])); } return; }
+  Object.assign(l, {name: r.name.trim() || l.name, ds: r.ds || null, color: r.color, fill: r.fill === "1", labels: r.labels === "1"});
+  save(); renderLayers(); drawDraft();
+  if (r.action === "shp") exportShp([l], l.name);
+  if (r.action === "geo") saveFile(new Blob([JSON.stringify({type: "FeatureCollection", features: layerGeoJSON(l)})], {type: "application/geo+json"}), `${fileSafe(l.name)}.geojson`);
 }
 
-/* ---------- أداة الرسم ---------- */
+/* ---------- سجل التراجع والإعادة ---------- */
+function commit(l, change) {
+  undoLog.push({id: l.id, data: JSON.stringify(feats(l))}); if (undoLog.length > 30) undoLog.shift(); redoLog = [];
+  change(); saveLayer(l); renderLayers(); drawDraft();
+}
+function travel(from, to) {
+  const step = from.pop(); if (!step) return toast("لا يوجد ما يمكن التراجع عنه");
+  const l = layersOf().find(x => x.id === step.id); if (!l) return;
+  to.push({id: l.id, data: JSON.stringify(feats(l))}); LD.set(l.id, JSON.parse(step.data)); saveLayer(l);
+  if (!selected()) draft.sel = null;
+  renderLayers(); drawDraft();
+}
+
+/* ---------- جلسة التحرير (Editor) ---------- */
 function startDraw(l) {
-  if (draft.layerId !== l.id) draft = {layerId: l.id, pts: [], editing: null};
-  l.visible = true; save(); openSheet(null); setMode("draw"); renderLayers(); drawDraft();
+  if (draft.layerId !== l.id) draft = {...emptyDraft(), layerId: l.id, ctype: CTYPES[l.geom][0][0]};
+  draft.tool = "create"; l.visible = true; const d = setsOf().find(x => x.id === l.ds); if (d) d.visible = true;
+  save(); openSheet(null); setMode("draw"); renderLayers(); drawDraft();
+}
+function stopEditing() { if (mode === "draw") setMode(null); renderLayers(); drawDraft(); }
+function setTool(tool) {
+  draft.tool = tool; if (tool === "create") draft.sel = null;
+  setMode("draw"); renderLayers(); drawDraft();
+}
+function selectFeature(l, f) {
+  if (draft.layerId !== l.id) draft = {...emptyDraft(), layerId: l.id, ctype: CTYPES[l.geom][0][0], tool: draft.tool};
+  draft.sel = f.id; renderLayers(); drawDraft();
 }
 /* الالتقاط (Snapping) على رؤوس المعالم والنقاط القريبة */
-function snap(ll) {
+function snap(ll, skip) {
   if (!snapOn) return ll;
   const at = map.latLngToContainerPoint(ll), view = map.getBounds().pad(.2);
   let best = null, bd = 14;
-  const test = c => { if (!view.contains(c)) return; const d = map.latLngToContainerPoint(c).distanceTo(at); if (d < bd) { bd = d; best = c; } };
-  layersOf().filter(l => l.visible).forEach(l => feats(l).forEach(f => { if (f.id !== draft.editing) flatCoords(l, f).forEach(test); }));
+  const test = c => { if (c === skip || !view.contains(c)) return; const d = map.latLngToContainerPoint(c).distanceTo(at); if (d < bd) { bd = d; best = c; } };
+  layersOf().filter(shown).forEach(l => feats(l).forEach(f => flatCoords(l, f).forEach(test)));
   proj().points.forEach(test);
   return best ? {lat: best.lat, lng: best.lng} : ll;
 }
+function circleRing(c, edge) {
+  const r = dist(c, edge);
+  return Array.from({length: 72}, (_, i) => {
+    if (GEO) { const q = GEO.Direct(c.lat, c.lng, i * 5, r); return {lat: q.lat2, lng: q.lon2}; }
+    const a = i * 5 * Math.PI / 180; return {lat: c.lat + r * Math.cos(a) / 111195, lng: c.lng + r * Math.sin(a) / (111195 * Math.cos(c.lat * Math.PI / 180))};
+  });
+}
 function addDraft(ll, exact) {
-  const l = activeDraw(); if (!l) return setMode(null);
+  const l = activeDraw(); if (!l) return stopEditing();
+  if (draft.tool !== "create") { draft.sel = null; renderLayers(); return drawDraft(); }
   const c = exact ? ll : snap(ll), pt = {lat: c.lat, lng: c.lng};
   if (l.geom === "point") { draft.pts = [pt]; drawDraft(); return finishDraft(); }
-  const first = draft.pts[0];
-  if (l.geom === "polygon" && draft.pts.length >= 3 && map.latLngToContainerPoint(pt).distanceTo(map.latLngToContainerPoint(first)) < 18) return finishDraft();
+  if (draft.ctype === "rect" || draft.ctype === "circle") {
+    draft.pts.push(pt);
+    if (draft.pts.length < 2) return drawDraft();
+    const [a, b] = draft.pts;
+    draft.pts = draft.ctype === "rect" ? [a, {lat: a.lat, lng: b.lng}, b, {lat: b.lat, lng: a.lng}] : circleRing(a, b);
+    drawDraft(); return finishDraft();
+  }
+  if (l.geom === "polygon" && draft.pts.length >= 3 && map.latLngToContainerPoint(pt).distanceTo(map.latLngToContainerPoint(draft.pts[0])) < 18) return finishDraft();
   draft.pts.push(pt); drawDraft();
 }
+const vIcon = (cls, text = "", size = 22) => L.divIcon({className: "", html: `<div class="${cls}">${text}</div>`, iconSize: [size, size]});
+const dragMarker = (c, icon) => L.marker(c, {draggable: true, autoPan: false, icon, zIndexOffset: 1000}).addTo(gDraft);
 function drawDraft() {
+  updateFree(); updateCross();
   gDraft.clearLayers();
   const l = activeDraw();
   if (l && draft.pts.length) {
     const closed = l.geom === "polygon" && draft.pts.length > 2;
     (closed ? L.polygon : L.polyline)(draft.pts, {color: l.color, weight: 3, dashArray: "6 6", fillOpacity: .2, interactive: false}).addTo(gDraft);
-    draft.pts.forEach((c, i) => {
-      const m = L.marker(c, {draggable: true, autoPan: false, icon: L.divIcon({className: "", html: `<div class="vtx">${i + 1}</div>`, iconSize: [22, 22]})}).addTo(gDraft);
+    if (draft.pts.length <= 150) draft.pts.forEach((c, i) => {
+      const m = dragMarker(c, vIcon("vtx", i + 1));
       m.on("dragend", () => { const q = snap(m.getLatLng()); draft.pts[i] = {lat: q.lat, lng: q.lng}; setTimeout(drawDraft); });
       m.on("click", () => { if (i === 0 && closed) finishDraft(); });
     });
   }
+  if (l && mode === "draw") drawHandles(l);
   state.draft = {pid: state.current, ...draft}; save();
-  renderVertices(); refreshBar();
+  renderVertices(); renderEditBar(); refreshBar();
+}
+/* مقابض النقل وتعديل الرؤوس للمعلم المحدد */
+function drawHandles(l) {
+  const f = selected(); if (!f) return;
+  if (draft.tool === "move") {
+    const center = l.geom === "point" ? L.latLng(f.g) : boundsOf(flatCoords(l, f)).getCenter();
+    const m = dragMarker(center, vIcon("mover", "✥", 40));
+    m.on("dragend", () => { const to = m.getLatLng(), dLat = to.lat - center.lat, dLng = to.lng - center.lng; setTimeout(() => commit(l, () => shiftFeature(l, f, dLat, dLng))); });
+  }
+  if (draft.tool !== "verts") return;
+  if (l.geom === "point") {
+    const m = dragMarker(f.g, vIcon("vtx", "1"));
+    m.on("dragend", () => { const q = snap(m.getLatLng(), f.g); setTimeout(() => commit(l, () => f.g = {lat: q.lat, lng: q.lng})); });
+    m.on("click", () => vertexDialog(l, f, null, 0));
+    return;
+  }
+  const rings = l.geom === "line" ? f.g : f.g.flat(), view = map.getBounds().pad(.1);
+  let count = 0;
+  rings.forEach(ring => {
+    const closed = l.geom === "polygon", mids = ring.length - (closed ? 0 : 1);
+    ring.forEach((c, i) => {
+      if (!view.contains(c) || count++ > 400) return;
+      const m = dragMarker(c, vIcon("vtx", i + 1));
+      m.on("dragend", () => { const q = snap(m.getLatLng(), c); setTimeout(() => commit(l, () => ring[i] = {lat: q.lat, lng: q.lng})); });
+      m.on("click", () => vertexDialog(l, f, ring, i));
+      if (i < mids && ring.length <= 150) {
+        const b = ring[(i + 1) % ring.length], mid = {lat: (c.lat + b.lat) / 2, lng: (c.lng + b.lng) / 2};
+        const h = dragMarker(mid, vIcon("mid", "", 18));
+        const insert = at => setTimeout(() => commit(l, () => ring.splice(i + 1, 0, {lat: at.lat, lng: at.lng})));
+        h.on("dragend", () => insert(snap(h.getLatLng()))); h.on("click", () => insert(mid));
+      }
+    });
+  });
+}
+function shiftFeature(l, f, dLat, dLng) {
+  const mv = c => ({lat: c.lat + dLat, lng: c.lng + dLng});
+  f.g = l.geom === "point" ? mv(f.g) : l.geom === "line" ? f.g.map(p => p.map(mv)) : f.g.map(poly => poly.map(r => r.map(mv)));
+}
+async function vertexDialog(l, f, ring, i) {
+  const c = ring ? ring[i] : f.g, u = toUTM(c.lat, c.lng);
+  const canSplit = l.geom === "line" && i > 0 && i < ring.length - 1;
+  const r = await dialog(`الرأس ${i + 1}`, [{type: "html", html: `<div class="live">${u ? `UTM ${u.zone}${u.hemi} E ${u.e.toFixed(2)} N ${u.n.toFixed(2)}` : ""}</div>`}, {name: "c", label: "خط العرض، خط الطول", value: `${c.lat.toFixed(7)}, ${c.lng.toFixed(7)}`}],
+    [{id: "ok", text: "💾 حفظ", cls: "pri"}, {id: "here", text: "🚶 انقله لموقعي", cls: "on"}, ...(canSplit ? [{id: "split", text: "✂️ قسّم الخط هنا"}] : []), ...(ring ? [{id: "del", text: "🗑️ حذف الرأس", cls: "bad"}] : []), {id: null, text: "إلغاء"}]);
+  if (!r) return;
+  const set = q => commit(l, () => ring ? ring[i] = {lat: q.lat, lng: q.lng} : f.g = {lat: q.lat, lng: q.lng});
+  if (r.action === "here") { const q = await capture(); if (q) set(q); return; }
+  if (r.action === "del") {
+    if (ring.length <= (l.geom === "polygon" ? 3 : 2)) return toast("لا يمكن حذف المزيد من الرؤوس");
+    return commit(l, () => ring.splice(i, 1));
+  }
+  if (r.action === "split") return commit(l, () => {
+    const tail = ring.slice(i); ring.splice(i + 1);
+    feats(l).push({id: newId(), g: [tail], props: {...f.props}});
+  });
+  const q = parseCoords(r.c); if (!q) return toast("إحداثيات غير صحيحة"); set(q);
 }
 async function finishDraft() {
   const l = activeDraw(); if (!l) return;
   const need = {point: 1, line: 2, polygon: 3}[l.geom];
   if (draft.pts.length < need) return toast(`تحتاج ${need} نقاط على الأقل`);
-  if (l.geom === "polygon" && selfIntersects(draft.pts) && !(await confirmBox("أضلاع المضلع متقاطعة. حفظه كما هو؟"))) return;
-  const old = feats(l).find(f => f.id === draft.editing);
   const pts = draft.pts.slice();
+  if (l.geom === "polygon" && pts.length < 150 && selfIntersects(pts) && !(await confirmBox("أضلاع المضلع متقاطعة. حفظه كما هو؟"))) return;
   const g = l.geom === "point" ? pts[0] : l.geom === "line" ? [pts] : [[pts]];
-  const props = await askProps(l, old?.props || {NAME: `${l.name} ${feats(l).length + 1}`}, old ? "حفظ التعديل" : "معلم جديد", {l, g});
-  if (!props) { if (l.geom === "point" && !old) { draft.pts = []; drawDraft(); } return; }
-  if (old) Object.assign(old, {g, props}); else feats(l).push({id: uid(), g, props});
-  draft.pts = []; draft.editing = null;
-  saveLayer(l); drawDraft(); renderLayers(); toast("✅ حفظ المعلم في الطبقة");
+  const props = await askProps(l, {NAME: `${l.name} ${feats(l).length + 1}`}, "معلم جديد", {l, g});
+  if (!props) { if (["rect", "circle"].includes(draft.ctype) || l.geom === "point") { draft.pts = []; drawDraft(); } return; }
+  draft.pts = [];
+  commit(l, () => feats(l).push({id: newId(), g, props}));
+  toast("✅ حفظ المعلم");
 }
 function metricsText(l, g) {
   if (l.geom === "point") { const u = toUTM(g.lat, g.lng); return `${g.lat.toFixed(7)}, ${g.lng.toFixed(7)}${u ? ` | UTM ${u.zone}${u.hemi} E ${u.e.toFixed(2)} N ${u.n.toFixed(2)}` : ""}`; }
@@ -1663,26 +1948,30 @@ async function askProps(l, props, title, geo, extra = []) {
     [{id: "ok", text: "💾 حفظ", cls: "pri"}, ...extra, {id: null, text: "إلغاء"}]);
   if (!r) return null;
   const out = {};
-  keys.forEach((k, i) => { const v = r["f" + i]; out[k] = typeof props[k] === "number" && parseNum(v) !== null ? parseNum(v) : v; });
+  keys.forEach((k, i) => { out[k] = typedValue(props[k], r["f" + i]); });
   Object.defineProperty(out, "_action", {value: r.action});
   return out;
 }
+const typedValue = (old, v) => typeof old === "number" && parseNum(v) !== null ? parseNum(v) : v;
 async function editFeature(l, f) {
-  const single = l.geom === "point" || (f.g.length === 1 && (l.geom === "line" || f.g[0].length === 1));
   const props = await askProps(l, f.props, `${l.name} — معلم`, {l, g: f.g},
-    [{id: "coords", text: "📋 الإحداثيات"}, ...(single ? [{id: "verts", text: "✏️ تعديل الرؤوس"}] : []), {id: "del", text: "🗑️ حذف", cls: "bad"}]);
+    [{id: "verts", text: "◇ تعديل الرؤوس"}, {id: "move", text: "✥ نقل"}, {id: "copy", text: "⧉ نسخ"}, {id: "coords", text: "📋 الإحداثيات"}, {id: "del", text: "🗑️ حذف", cls: "bad"}]);
   if (!props) return;
-  if (props._action === "del") {
-    if (!(await confirmBox("حذف هذا المعلم؟"))) return;
-    LD.set(l.id, feats(l).filter(x => x !== f)); saveLayer(l); return renderLayers();
-  }
-  f.props = props; saveLayer(l); renderLayers();
+  if (props._action === "del") return deleteFeature(l, f);
+  commit(l, () => f.props = props);
   if (props._action === "coords") return showCoords(l, f);
-  if (props._action === "verts") {
-    const pts = l.geom === "point" ? [f.g] : l.geom === "line" ? f.g[0] : f.g[0][0];
-    draft = {layerId: l.id, pts: pts.map(c => ({...c})), editing: f.id};
-    openSheet(null); setMode("draw"); renderLayers(); drawDraft();
-  }
+  if (props._action === "copy") return copyFeature(l, f);
+  if (props._action === "verts" || props._action === "move") { selectFeature(l, f); openSheet(null); setTool(props._action); }
+}
+async function deleteFeature(l, f) {
+  if (!(await confirmBox("حذف هذا المعلم؟"))) return;
+  draft.sel = null; commit(l, () => LD.set(l.id, feats(l).filter(x => x.id !== f.id)));
+}
+function copyFeature(l, f) {
+  const copy = {id: newId(), g: JSON.parse(JSON.stringify(f.g)), props: {...f.props, NAME: featureName(f, 0) + " (نسخة)"}};
+  const a = map.containerPointToLatLng([0, 0]), b = map.containerPointToLatLng([28, 28]);
+  shiftFeature(l, copy, b.lat - a.lat, b.lng - a.lng);
+  selectFeature(l, copy); commit(l, () => feats(l).push(copy)); openSheet(null); setTool("move");
 }
 async function showCoords(l, f) {
   const rows = flatCoords(l, f).map((c, i) => { const u = toUTM(c.lat, c.lng); return [i + 1, c.lat.toFixed(7), c.lng.toFixed(7), u ? u.e.toFixed(2) : "", u ? u.n.toFixed(2) : "", u ? u.zone + u.hemi : ""]; });
@@ -1693,62 +1982,129 @@ async function showCoords(l, f) {
   if (r?.action === "csv") saveFile(new Blob(["﻿" + text], {type: "text/csv"}), `${fileSafe(l.name)}_coords.csv`);
 }
 
-/* ---------- قسم الرسم ---------- */
-$("newLayerBtn").onclick = async () => {
-  const r = await dialog("طبقة جديدة", [{name: "name", label: "اسم الطبقة", value: "طبقة " + (layersOf().length + 1)},
-    {name: "geom", label: "نوع الطبقة", type: "select", value: "polygon", options: [["polygon", "⬛ مضلعات (حدود ومساحات)"], ["line", "〰️ خطوط"], ["point", "📍 نقاط"]]},
-    {name: "fields", label: "حقول الجدول (افصل بفاصلة)", value: "الوصف"}], [{id: "ok", text: "إنشاء وبدء الرسم", cls: "pri"}, {id: null, text: "إلغاء"}]);
-  if (!r) return;
-  startDraw(newLayer(r.name.trim() || "طبقة", r.geom, r.fields.split(/[,،]/).map(x => x.trim()).filter(x => x && x !== "NAME")));
-};
-$("layerList").onclick = e => {
-  const item = e.target.closest(".item"); if (!item) return;
-  const l = layersOf().find(x => x.id === item.dataset.id);
-  if (e.target.matches("input")) { l.visible = e.target.checked; save(); return renderLayers(); }
-  if (e.target.closest("[data-draw]")) return startDraw(l);
-  if (e.target.closest("[data-opt]")) return layerOptions(l);
-  const c = feats(l).flatMap(f => flatCoords(l, f));
-  if (!c.length) return toast("الطبقة فارغة");
-  openSheet(null); follow = false; map.fitBounds(boundsOf(c), {padding: [60, 90], maxZoom: 18, animate: false});
-};
-async function layerOptions(l) {
-  const yesNo = (name, label, v) => ({name, label, type: "select", value: v ? "1" : "0", options: [["1", "نعم"], ["0", "لا"]]});
-  const r = await dialog("خيارات الطبقة", [{name: "name", label: "الاسم", value: l.name}, {name: "color", label: "اللون", type: "color", value: safeColor(l.color)},
-    yesNo("fill", "تعبئة المضلعات (لا = حدود فقط)", l.fill), yesNo("labels", "إظهار الأسماء", l.labels)],
-    [{id: "ok", text: "💾 حفظ", cls: "pri"}, {id: "table", text: "📋 جدول المعالم"}, {id: "shp", text: "🗂️ تصدير Shapefile"}, {id: "geo", text: "🌐 GeoJSON"}, {id: "del", text: "🗑️ حذف الطبقة", cls: "bad"}, {id: null, text: "إغلاق"}]);
-  if (!r) return;
-  if (r.action === "del") {
-    if (!(await confirmBox(`حذف الطبقة "${l.name}" بكل معالمها؟`))) return;
-    if (draft.layerId === l.id) { draft = {layerId: null, pts: [], editing: null}; if (mode === "draw") setMode(null); drawDraft(); }
-    proj().layers = layersOf().filter(x => x !== l); LD.delete(l.id); dbDel("layer:" + l.id); save(); return renderLayers();
-  }
-  Object.assign(l, {name: r.name.trim() || l.name, color: r.color, fill: r.fill === "1", labels: r.labels === "1"});
-  save(); renderLayers(); drawDraft();
-  if (r.action === "shp") exportShp([l], l.name);
-  if (r.action === "geo") saveFile(new Blob([JSON.stringify({type: "FeatureCollection", features: layerGeoJSON(l)})], {type: "application/geo+json"}), `${fileSafe(l.name)}.geojson`);
-  if (r.action === "table") {
-    const list = feats(l); if (!list.length) return toast("الطبقة فارغة");
-    const t = await dialog("جدول المعالم", [{name: "i", label: "اختر معلماً", type: "select", value: 0, options: list.slice(0, 1000).map((f, i) => [i, `${i + 1}. ${featureName(f, i)}`])}],
-      [{id: "go", text: "انتقال", cls: "pri"}, {id: "edit", text: "تعديل"}, {id: null, text: "إغلاق"}]);
-    if (!t) return;
-    const f = list[+t.i];
-    openSheet(null); map.fitBounds(boundsOf(flatCoords(l, f)), {padding: [60, 90], maxZoom: 18, animate: false});
-    if (t.action === "edit") editFeature(l, f);
-  }
+/* ---------- شريط أدوات التحرير ---------- */
+function renderEditBar() {
+  const l = activeDraw(), on = mode === "draw" && !!l;
+  $("editbar").hidden = !on; document.body.classList.toggle("editing", on);
+  if (!on) return;
+  $("edLayer").innerHTML = layersOf().map(x => `<option value="${x.id}">${GICON[x.geom]} ${esc(x.name)}</option>`).join("");
+  $("edLayer").value = l.id;
+  const all = Object.entries(CTYPES).flatMap(([geom, list]) => list.map(([v, t]) => [`${geom}:${v}`, t]));
+  $("edType").innerHTML = all.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+  $("edType").value = `${l.geom}:${draft.ctype}`;
+  document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === draft.tool));
+  document.querySelectorAll("[data-need]").forEach(b => b.disabled = !selected());
+  $("snapBtn").classList.toggle("on", snapOn);
 }
-$("drawHere").onclick = async () => { if (!activeDraw()) return toast("اختر طبقة بزر ✏️"); const ll = await capture(); if (ll) { setMode("draw"); addDraft(ll, true); map.panTo(ll); } };
-$("drawCenter").onclick = () => { if (!activeDraw()) return toast("اختر طبقة بزر ✏️"); setMode("draw"); addDraft(map.getCenter().wrap()); };
-$("drawCoord").onclick = async () => {
-  if (!activeDraw()) return toast("اختر طبقة بزر ✏️");
-  const r = await dialog("رأس بإحداثيات", [{name: "c", label: "خط العرض، خط الطول", value: ""}]);
-  const c = r && parseCoords(r.c); if (!r) return; if (!c) return toast("إحداثيات غير صحيحة");
-  setMode("draw"); map.panTo(c); addDraft(c, true);
+$("edLayer").onchange = e => startDraw(layersOf().find(l => l.id === e.target.value));
+/* اختيار نوع الرسم: ينتقل إلى كلاس من نفس الهندسة أو ينشئ واحداً */
+$("edType").onchange = async e => {
+  const [geom, ctype] = e.target.value.split(":");
+  let l = activeDraw();
+  if (l?.geom !== geom) {
+    l = layersOf().find(x => x.geom === geom && x.ds === activeDraw()?.ds) || layersOf().find(x => x.geom === geom) || await addClass(activeDraw()?.ds, geom);
+    if (!l || l.geom !== geom) return renderEditBar();
+    startDraw(l);
+  }
+  draft.ctype = ctype; draft.pts = []; setTool("create");
 };
-$("drawUndo").onclick = () => { draft.pts.pop(); drawDraft(); };
-$("drawFinish").onclick = () => activeDraw() ? finishDraft() : toast("اختر طبقة بزر ✏️");
-$("drawCancel").onclick = () => { draft.pts = []; draft.editing = null; drawDraft(); renderLayers(); };
-const snapLabel = () => { $("snapBtn").textContent = `🧲 الالتقاط: ${snapOn ? "مفعل" : "متوقف"}`; };
-$("snapBtn").onclick = () => { snapOn = !snapOn; snapLabel(); };
+$("editbar").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const l = activeDraw(), f = selected();
+  if (b.dataset.tool) return setTool(b.dataset.tool);
+  if (b.id === "edInfo" && f) editFeature(l, f);
+  if (b.id === "edCopy" && f) copyFeature(l, f);
+  if (b.id === "edDel" && f) deleteFeature(l, f);
+  if (b.id === "edUndo") travel(undoLog, redoLog);
+  if (b.id === "edRedo") travel(redoLog, undoLog);
+  if (b.id === "edTable") openTable(l);
+};
+const needClass = () => activeDraw() || toast("اختر كلاساً بزر ✏️");
+$("drawHere").onclick = async () => { if (!needClass()) return; const ll = await capture(); if (ll) { setTool("create"); addDraft(ll, true); map.panTo(ll); } };
+$("drawCenter").onclick = () => { if (!needClass()) return; setTool("create"); addDraft(map.getCenter().wrap()); };
+$("drawCoord").onclick = async () => {
+  if (!needClass()) return;
+  const r = await dialog("رأس بإحداثيات", [{name: "c", label: "خط العرض، خط الطول", value: ""}]);
+  if (!r) return; const c = parseCoords(r.c); if (!c) return toast("إحداثيات غير صحيحة");
+  setTool("create"); map.panTo(c); addDraft(c, true);
+};
+$("drawUndo").onclick = () => { if (draft.pts.length) { draft.pts.pop(); drawDraft(); } else travel(undoLog, redoLog); };
+$("snapBtn").onclick = () => { snapOn = !snapOn; renderEditBar(); toast(snapOn ? "🧲 الالتقاط مفعل" : "الالتقاط متوقف"); };
+
+/* الرسم الحر بالإصبع */
+let freeOn = false, trail = null;
+const isFree = () => mode === "draw" && draft.tool === "create" && draft.ctype === "free";
+function updateFree() {
+  if (isFree() === freeOn) return;
+  freeOn = isFree();
+  const h = [map.dragging, map.touchZoom, map.doubleClickZoom, ...(map.touchRotate && state.settings.rotate !== false ? [map.touchRotate] : [])];
+  h.forEach(x => freeOn ? x.disable() : x.enable());
+  $("map").style.touchAction = freeOn ? "none" : "";
+}
+const mapEl = $("map");
+mapEl.addEventListener("pointerdown", e => { if (isFree() && e.isPrimary && !e.target.closest(".leaflet-marker-icon,.leaflet-control")) { trail = [map.mouseEventToContainerPoint(e)]; mapEl.setPointerCapture?.(e.pointerId); } });
+mapEl.addEventListener("pointermove", e => {
+  if (!trail || !e.isPrimary) return;
+  trail.push(map.mouseEventToContainerPoint(e));
+  gDraft.clearLayers(); L.polyline(trail.map(p => map.containerPointToLatLng(p)), {color: activeDraw().color, weight: 3, interactive: false}).addTo(gDraft);
+});
+const endTrail = () => {
+  if (!trail) return;
+  const simple = L.LineUtil.simplify(trail, 2.5); trail = null;
+  if (simple.length < (activeDraw()?.geom === "polygon" ? 3 : 2)) return drawDraft();
+  draft.pts = simple.map(p => { const c = map.containerPointToLatLng(p).wrap(); return {lat: c.lat, lng: c.lng}; });
+  drawDraft(); setTimeout(finishDraft, 50);
+};
+mapEl.addEventListener("pointerup", endTrail); mapEl.addEventListener("pointercancel", endTrail);
+map.on("moveend", () => { if (mode === "draw" && draft.tool === "verts") drawDraft(); });
+
+/* ---------- جدول البيانات: تعديل الخلايا والحقول والصفوف ---------- */
+let table = null;
+const tableKeys = l => [...new Set(["NAME", ...l.fields, ...feats(l).flatMap(f => Object.keys(f.props))])];
+function openTable(l, page = 0) {
+  table = {l, page}; openSheet(null);
+  const keys = tableKeys(l), list = feats(l), per = 50, pages = Math.max(1, Math.ceil(list.length / per));
+  table.page = page = Math.min(page, pages - 1);
+  $("tblTitle").textContent = `📊 ${l.name} (${list.length})`;
+  $("tblPage").textContent = `${page + 1} / ${pages}`;
+  $("tblBody").innerHTML = `<table><tr><th>#</th><th></th>${keys.map((k, i) => `<th data-field="${i}">${esc(k)} ▾</th>`).join("")}<th>الهندسة</th></tr>` +
+    list.slice(page * per, (page + 1) * per).map((f, n) => `<tr data-id="${f.id}"><td>${page * per + n + 1}</td><td><button data-zoom>🔍</button><button data-rm>🗑️</button></td>${keys.map((k, i) => `<td><input data-k="${i}" value="${esc(f.props[k] ?? "")}"></td>`).join("")}<td class="geo">${esc(metricsText(l, f.g))}</td></tr>`).join("") + "</table>";
+  $("table").style.display = "flex";
+}
+const closeTable = () => { $("table").style.display = "none"; table = null; };
+$("tblClose").onclick = closeTable;
+$("tblPrev").onclick = () => openTable(table.l, Math.max(0, table.page - 1));
+$("tblNext").onclick = () => openTable(table.l, table.page + 1);
+$("tblBody").addEventListener("change", e => {
+  const row = e.target.closest("tr[data-id]"); if (!row) return;
+  const {l} = table, f = feats(l).find(x => x.id === row.dataset.id), k = tableKeys(l)[+e.target.dataset.k];
+  commit(l, () => f.props[k] = typedValue(f.props[k], e.target.value));
+});
+$("tblBody").onclick = async e => {
+  const {l, page} = table, th = e.target.closest("[data-field]"), row = e.target.closest("tr[data-id]");
+  if (th) {
+    const k = tableKeys(l)[+th.dataset.field]; if (k === "NAME") return toast("حقل الاسم أساسي");
+    const r = await dialog(`الحقل "${k}"`, [{name: "name", label: "الاسم الجديد", value: k}], [{id: "ok", text: "إعادة تسمية", cls: "pri"}, {id: "del", text: "🗑️ حذف الحقل", cls: "bad"}, {id: null, text: "إلغاء"}]);
+    if (!r) return;
+    const to = r.action === "del" ? null : r.name.trim();
+    if (r.action === "del" ? !(await confirmBox(`حذف الحقل "${k}" من كل المعالم؟`)) : !to || to === k || tableKeys(l).includes(to)) return;
+    l.fields = l.fields.map(x => x === k ? to : x).filter(Boolean); save();
+    commit(l, () => feats(l).forEach(f => { if (k in f.props) { if (to) f.props[to] = f.props[k]; delete f.props[k]; } }));
+    return openTable(l, page);
+  }
+  if (!row) return;
+  const f = feats(l).find(x => x.id === row.dataset.id);
+  if (e.target.closest("[data-rm]")) { await deleteFeature(l, f); return openTable(l, page); }
+  if (e.target.closest("[data-zoom]")) { closeTable(); startDraw(l); selectFeature(l, f); setTool("select"); map.fitBounds(boundsOf(flatCoords(l, f)), {padding: [60, 150], maxZoom: 18, animate: false}); }
+};
+$("tblField").onclick = async () => {
+  const {l, page} = table, r = await dialog("حقل جديد", [{name: "name", label: "اسم الحقل", value: ""}]);
+  const k = r?.name.trim(); if (!k || tableKeys(l).includes(k)) return;
+  l.fields.push(k); save(); openTable(l, page);
+};
+
+$("newSetBtn").onclick = async () => setsOf().length ? addSet() : projectWizard(false);
+$("newLayerBtn").onclick = async () => { const l = await addClass(); if (l) startDraw(l); };
 
 /* ---------- قراءة Shapefile ---------- */
 function parseShp(buf) {
@@ -1886,7 +2242,12 @@ $("fileShp").onchange = async e => {
   try {
     toast("⏳ جاري قراءة الملف…");
     const found = await readSpatial(files); if (!found.length) return;
-    found.forEach(x => { const l = newLayer(x.name, x.geom, Object.keys(x.features[0].props).filter(k => k !== "NAME")); LD.set(l.id, x.features); saveLayer(l); });
+    const base = files[0].name.replace(/\.\w+$/, "");
+    const r = await dialog(`وُجد ${found.length} كلاس — اختر المجموعة`, [{name: "ds", label: "Feature Dataset", type: "select", value: setsOf()[0]?.id || "new", options: [...setsOf().map(d => [d.id, d.name]), ["new", "＋ مجموعة جديدة باسم الملف"]]}],
+      [{id: "ok", text: "تحميل", cls: "pri"}, {id: null, text: "إلغاء"}]);
+    if (!r) return;
+    const ds = r.ds === "new" ? newSet(base).id : r.ds;
+    found.forEach(x => { const l = newLayer(x.name, x.geom, Object.keys(x.features[0].props).filter(k => k !== "NAME"), ds); LD.set(l.id, x.features); saveLayer(l); });
     renderLayers(); openSheet(null);
     const c = layerCoords(); if (c.length) { follow = false; map.fitBounds(boundsOf(c.length ? found.flatMap(x => x.features.flatMap(f => flatCoords(x, f))) : c), {padding: [60, 90], maxZoom: 18, animate: false}); }
     const skipped = found.reduce((s, x) => s + x.skipped, 0);
@@ -1934,9 +2295,14 @@ async function exportShp(layers, name, includeProject) {
   const first = (includeProject && (p.points[0] || p.shapes[0]?.coords[0])) || layers.flatMap(l => feats(l).flatMap(f => flatCoords(l, f)))[0];
   if (!window.JSZip) return toast("مكتبة الضغط لم تحمل");
   if (!first) return toast("لا توجد معالم للتصدير");
-  const r = await dialog("تصدير Shapefile", [{name: "crs", label: "نظام الإحداثيات", type: "select", value: "wgs", options: [["wgs", "WGS84 جغرافي (EPSG:4326)"], ...(window.proj4 ? [["utm", "UTM متري (نطاق أول عنصر)"]] : [])]}],
+  const r = await dialog("تصدير Shapefile", [{name: "crs", label: "نظام الإحداثيات", type: "select", value: "set", options: [["set", "حسب نظام كل مجموعة"], ["wgs", "WGS84 للجميع"], ...(window.proj4 ? [["utm", "UTM للجميع (نطاق أول عنصر)"]] : [])]}],
     [{id: "ok", text: "تصدير", cls: "pri"}, {id: null, text: "إلغاء"}]);
-  if (r) saveFile(await buildShapefile(includeProject ? p : {points: [], shapes: []}, layers, first, r.crs === "utm"), `${fileSafe(name)}_shp.zip`);
+  if (r) saveFile(await buildShapefile(includeProject ? p : {points: [], shapes: []}, layers, first, r.crs), `${fileSafe(name)}_shp.zip`);
+}
+function projection(crs) {
+  const zone = +String(crs).replace("utm", "");
+  if (!zone || !window.proj4) return {project: xyOf, wkt: WGS_WKT};
+  return {project: c => proj4("WGS84", utmDef(zone, false), [c.lng, c.lat]), wkt: utmWkt(zone, false)};
 }
 $("expLayers").onclick = () => exportShp(layersOf(), proj().name + "_layers");
 
@@ -1951,13 +2317,14 @@ $("expLayers").onclick = () => exportShp(layersOf(), proj().name + "_layers");
   dragMode = state.settings.drag !== false; dragLabel();
   /* استرجاع القياس والرسم غير المكتمل */
   if (state.measure?.pid === state.current) { const {pid, ...m} = state.measure; measure = m; }
-  if (state.draft?.pid === state.current) { const {pid, ...d} = state.draft; draft = d; }
+  if (state.draft?.pid === state.current) { const {pid, ...d} = state.draft; draft = {...emptyDraft(), ...d, sel: null, tool: "create"}; }
   await loadLayers();
   setLayer(state.settings.layer); autoLabel(); renderAll(); drawMeasure();
   if (proj().points.length) fitAll();
   navigator.storage?.persist?.();
-  avgLabel(); trackUI(); drawTrack(); rotationUI(); renderLayers(); drawDraft(); snapLabel();
+  avgLabel(); trackUI(); drawTrack(); rotationUI(); renderLayers(); drawDraft();
   if (!proj().points.length && layerCoords().length) fitAll();
+  if (!saved) projectWizard(false);
   startGPS();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
