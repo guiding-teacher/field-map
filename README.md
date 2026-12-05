@@ -15,7 +15,7 @@
 ## تطبيق أندرويد (التتبع في الخلفية)
 - يبنى تلقائياً من تبويب Actions، ثم نزّل `FieldMap-apk`.
 - أو افتح مجلد `android` في Android Studio بعد تشغيل `python3 android/prepare_assets.py`.
-- نسخة debug يتغير توقيعها مع كل بناء على GitHub: خذ نسخة احتياطية قبل إزالة النسخة القديمة.
+- للتوقيع الثابت أضف السرين `KEYSTORE_BASE64` و `SIGNING_PASSWORD` في Settings ثم Secrets and variables ثم Actions. بعدها ينشر APK في صفحة Releases. لا ترفع ملف المفتاح إلى المستودع.
 
 ## الملاحة والتصدير
 - المسار على الطرق من خوادم OSRM العامة (FOSSGIS) ويحتاج إنترنت.

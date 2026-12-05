@@ -3,9 +3,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -16,8 +21,24 @@ jobs:
         with:
           gradle-version: 8.7
       - run: python3 android/prepare_assets.py
-      - run: gradle -p android assembleDebug --no-daemon
+      - name: بناء التطبيق
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SIGNING_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/fieldmap.p12"
+            SIGNING_STORE_FILE="$RUNNER_TEMP/fieldmap.p12" gradle -p android assembleRelease --no-daemon
+            cp android/app/build/outputs/apk/release/app-release.apk FieldMap.apk
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::أسرار التوقيع غير مضافة، سيبنى APK بتوقيع تجريبي متغير"
+            gradle -p android assembleDebug --no-daemon
+            cp android/app/build/outputs/apk/debug/app-debug.apk FieldMap.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: FieldMap-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: FieldMap.apk
+      - name: نشر الإصدار برابط ثابت
+        if: env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.2.$GITHUB_RUN_NUMBER" FieldMap.apk --title "الخرائط الميدانية 1.2.$GITHUB_RUN_NUMBER" --notes "$(git log -1 --pretty=%s)" --latest

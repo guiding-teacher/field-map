@@ -91,6 +91,7 @@ input[type=color]{height:44px;padding:4px}
   <button class="glass" id="btnLayer" title="نوع الخريطة">🛰️</button>
   <button class="glass" id="btnShot" title="لقطة شاشة">📸</button>
   <button class="glass" id="btnLabels" title="الأسماء">🏷️</button>
+  <button class="glass" id="btnNorth" title="إرجاع الشمال للأعلى"><b>⬆️</b></button>
 </div>
 
 <div id="banner" class="glass"><span></span><button id="bannerBtn">إنهاء</button></div>
@@ -162,6 +163,8 @@ input[type=color]{height:44px;padding:4px}
     <button class="bad" id="delProj">🗑️ حذف المشروع</button>
     <button class="full" id="autoShot"></button>
     <button class="full" id="wake">🔆 إبقاء الشاشة مضاءة</button>
+    <button class="full" id="rotLock"></button>
+    <small class="mut full" id="ver" style="text-align:center"></small>
   </div>
 </section>
 
@@ -181,6 +184,7 @@ input[type=color]{height:44px;padding:4px}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
@@ -257,7 +261,7 @@ const save = () => dbSet("state", state);
 const newProject = name => ({id: uid(), name, created: Date.now(), points: [], shapes: []});
 
 /* ========== الخريطة ========== */
-const map = L.map("map", {zoomControl: false, preferCanvas: false}).setView([33.3152, 44.3661], 12);
+const map = L.map("map", {zoomControl: false, preferCanvas: false, rotate: true, touchRotate: true, rotateControl: false, bearing: 0}).setView([33.3152, 44.3661], 12);
 const tile = (url, attr, max = 19) => L.tileLayer(url, {attribution: attr, maxZoom: 21, maxNativeZoom: max, crossOrigin: "anonymous", referrerPolicy: "strict-origin-when-cross-origin"});
 const layers = [
   {name: "OpenStreetMap", l: tile("https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap")},
@@ -348,7 +352,7 @@ function renderAll() {
   if (grouped) gPoints.addLayer(cluster);
   const permanent = state.settings.labels && p.points.length <= 150;
   p.points.forEach(pt => {
-    const m = L.marker(pt, {icon: pinIcon(pt.color), draggable: dragMode, autoPan: true});
+    const m = L.marker(pt, {icon: pinIcon(pt.color), draggable: dragMode, autoPan: false});
     (grouped ? cluster : gPoints).addLayer(m);
     m.bindTooltip(esc(pt.name), {permanent, direction: "top", offset: [0, -22], className: "lbl"});
     m.on("click", () => editPoint(pt.id));
@@ -801,7 +805,11 @@ function screenshot() {
   g.fillStyle = "#dbe4ea"; g.fillRect(0, 0, box.width, box.height);
   document.querySelectorAll("#map img.leaflet-tile-loaded").forEach(img => {
     const r = img.getBoundingClientRect();
-    try { g.drawImage(img, r.left - box.left, r.top - box.top, r.width + .5, r.height + .5); } catch {}
+    const a = (map.getBearing?.() || 0) * Math.PI / 180;
+    const side = r.width / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a))) + .8;
+    g.save(); g.translate(r.left - box.left + r.width / 2, r.top - box.top + r.height / 2); g.rotate(a);
+    try { g.drawImage(img, -side / 2, -side / 2, side, side); } catch {}
+    g.restore();
   });
   const px = p => map.latLngToContainerPoint(p);
   const path = (pts, color, closed) => {
@@ -1426,6 +1434,23 @@ $("expShp").onclick = async () => {
 };
 
 
+/* ========== تدوير الخريطة بإصبعين ========== */
+const APP_VERSION = "1.2";
+$("ver").textContent = "الإصدار " + APP_VERSION;
+const canRotate = typeof map.setBearing === "function";
+const northIcon = () => $("btnNorth").firstElementChild.style.cssText = `display:inline-block;transform:rotate(${canRotate ? map.getBearing() : 0}deg)`;
+map.on("rotate", northIcon);
+$("btnNorth").onclick = () => { if (canRotate) { map.setBearing(0); northIcon(); } };
+function rotationUI() {
+  const on = state.settings.rotate !== false;
+  $("rotLock").textContent = `🔄 تدوير الخريطة باللمس: ${on ? "مفعل" : "متوقف"}`;
+  $("btnNorth").hidden = !canRotate;
+  if (!canRotate) return;
+  if (on) map.touchRotate.enable(); else { map.touchRotate.disable(); map.setBearing(0); }
+  northIcon();
+}
+$("rotLock").onclick = () => { state.settings.rotate = state.settings.rotate === false; save(); rotationUI(); };
+
 /* ========== التشغيل ========== */
 (async function init() {
   db = await openDB();
@@ -1438,7 +1463,7 @@ $("expShp").onclick = async () => {
   setLayer(state.settings.layer); autoLabel(); renderAll(); drawMeasure();
   if (proj().points.length) fitAll();
   navigator.storage?.persist?.();
-  avgLabel(); trackUI(); drawTrack();
+  avgLabel(); trackUI(); drawTrack(); rotationUI();
   startGPS();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

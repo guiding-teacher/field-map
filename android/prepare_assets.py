@@ -13,4 +13,9 @@ for url in re.findall(r'(?:src|href)="(https://[^"]+\.(?:js|css))"', html):
         open(os.path.join(assets, "lib", name), "wb").write(response.read())
     html = html.replace(url, "lib/" + name)
 
+# رقم البناء يظهر داخل التطبيق للتأكد من تحديثه
+number = os.environ.get("GITHUB_RUN_NUMBER")
+if number:
+    html = re.sub(r'const APP_VERSION = "([\d.]+)";', rf'const APP_VERSION = "\1.{number} (أندرويد)";', html)
+
 open(os.path.join(assets, "index.html"), "w", encoding="utf-8").write(html)

@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
 }
+// مفتاح التوقيع الثابت يمرر من أسرار GitHub ولا يحفظ في المستودع
+def storePath = System.getenv('SIGNING_STORE_FILE')
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '0') as int
+
 android {
     namespace 'com.fieldmap.app'
     compileSdk 34
@@ -9,9 +13,25 @@ android {
         applicationId 'com.fieldmap.app'
         minSdk 29
         targetSdk 34
-        versionCode 2
-        versionName '1.1'
+        versionCode 100 + buildNumber
+        versionName "1.2.${buildNumber}"
     }
+    signingConfigs {
+        if (storePath) {
+            fixed {
+                storeFile file(storePath)
+                storePassword System.getenv('SIGNING_PASSWORD')
+                keyAlias 'fieldmap'
+                keyPassword System.getenv('SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (storePath) signingConfig signingConfigs.fixed
+        }
+    }
+    lint { checkReleaseBuilds false }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
 }
