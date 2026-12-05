@@ -1,5 +1,5 @@
 /* عامل الخدمة: تشغيل التطبيق بدون إنترنت وحفظ البلاطات التي سبق عرضها */
-const APP = "app-v2", TILES = "tiles-v1", MAX_TILES = 3000;
+const APP = "app-v3", TILES = "tiles-v1", MAX_TILES = 3000;
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg"];
 const FILES = [
  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",

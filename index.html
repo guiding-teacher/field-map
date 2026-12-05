@@ -69,6 +69,7 @@ input[type=color]{height:44px;padding:4px}
 .leaflet-bottom{bottom:80px}
 #modal table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
 #modal td,#modal th{border:1px solid var(--line);padding:4px;text-align:center}
+#modal .live{margin-top:8px;padding:10px;border:1px solid var(--pri);border-radius:12px;font-size:13px;line-height:1.7}
 #modal img{width:100%;border-radius:12px;margin-top:8px}
 </style>
 </head>
@@ -145,7 +146,10 @@ input[type=color]{height:44px;padding:4px}
     <button class="pri full" id="btnExcel">📊 تحميل نقاط من Excel / CSV</button>
     <button id="expXlsx">⬇️ تصدير Excel</button>
     <button id="tplXlsx">📄 نموذج Excel</button>
-    <button class="full" id="expGpx">⬇️ تصدير GPX</button>
+    <button id="expGpx">⬇️ تصدير GPX</button>
+    <button class="pri" id="expShp">🗂️ Shapefile</button>
+    <button id="expGeo">🌐 GeoJSON</button>
+    <button id="expKmz">📦 KMZ</button>
     <button class="full" id="avgTime"></button>
     <button id="expKml">⬇️ تصدير KML</button>
     <button id="expCsv">⬇️ تصدير CSV</button>
@@ -272,7 +276,7 @@ const GEO = window.geodesic?.Geodesic.WGS84;
 const dist = (a, b) => { a = L.latLng(a); b = L.latLng(b); return GEO ? GEO.Inverse(a.lat, a.lng, b.lat, b.lng).s12 : dist(a, b); };
 
 /* ========== تحديد الموقع ========== */
-let me = null, meMarker, meCircle, follow = false, firstFix = true, guideId = null, guideLine = null;
+let me = null, meMarker, meCircle, follow = false, firstFix = true, guideId = null;
 function startGPS() {
   if (!navigator.geolocation) return $("gps").textContent = "⚠️ الجهاز لا يدعم تحديد الموقع";
   navigator.geolocation.watchPosition(onPos, err => {
@@ -310,15 +314,22 @@ async function capture() {
     setTimeout(() => { clearInterval(t); res(); }, secs * 1000);
   });
   capturing = false;
-  let w = 0, lat = 0, lng = 0;
+  const best = averageSamples(samples);
+  if (best.acc > 20 && !(await confirmBox(`دقة الموقع ضعيفة (±${Math.round(best.acc)} م). هل تريد المتابعة؟`))) return null;
+  return best;
+}
+function averageSamples(samples) {
+  if (!samples.length) return null;
   /* استبعاد القراءات الشاذة التي دقتها أسوأ من ضعف الوسيط */
   const med = samples.map(s => s.acc).sort((a, b) => a - b)[samples.length >> 1];
   const good = samples.filter(s => s.acc <= med * 2);
+  let w = 0, lat = 0, lng = 0;
   good.forEach(s => { const k = 1 / Math.max(s.acc, 1) ** 2; w += k; lat += s.lat * k; lng += s.lng * k; });
-  const acc = Math.min(...samples.map(s => s.acc));
-  if (acc > 20 && !(await confirmBox(`دقة الموقع ضعيفة (±${Math.round(acc)} م). هل تريد المتابعة؟`))) return null;
   const al = good.filter(s => s.alt != null);
-  return {lat: lat / w, lng: lng / w, acc, alt: al.length ? al.reduce((t, s) => t + s.alt, 0) / al.length : null};
+  return {lat: lat / w, lng: lng / w, acc: Math.min(...good.map(s => s.acc)), alt: al.length ? al.reduce((t, s) => t + s.alt, 0) / al.length : null};
+}
+function refreshPosition() {
+  navigator.geolocation?.getCurrentPosition(onPos, () => {}, {enableHighAccuracy: true, maximumAge: 0, timeout: 15000});
 }
 
 /* ========== النقاط ========== */
@@ -366,15 +377,60 @@ $("list").onclick = e => {
 };
 $("search").oninput = () => renderList();
 
+const KINDS = ["عام", "مدرسة", "منزل", "مسجد / حسينية", "مركز صحي", "محل", "بئر / ماء", "عمود كهرباء", "حدود أرض", "موكب", "أخرى"];
+function pointFields(v) {
+  const kinds = v.kind && !KINDS.includes(v.kind) ? [...KINDS, v.kind] : KINDS;
+  return [
+    {name: "name", label: "اسم النقطة", value: v.name},
+    {name: "kind", label: "النوع", type: "select", value: v.kind || "عام", options: kinds.map(k => [k, k])},
+    {name: "phone", label: "رقم الهاتف", type: "tel", value: v.phone || ""},
+    {name: "note", label: "الوصف والملاحظات", type: "textarea", value: v.note || ""},
+    {name: "attrs", label: "معلومات إضافية (كل سطر: العنوان: القيمة)", type: "textarea", value: v.attrs || ""},
+    {name: "color", label: "اللون", type: "color", value: safeColor(v.color)}];
+}
+const readFields = r => ({kind: r.kind, phone: r.phone.trim(), note: r.note, attrs: r.attrs, color: r.color});
+const draftPoint = () => ({name: "نقطة " + (proj().points.length + 1), color: "#14b8a6"});
+function createPoint(r, ll) {
+  const pt = {id: uid(), name: r.name.trim() || "نقطة", ...readFields(r), lat: ll.lat, lng: ll.lng, alt: ll.alt ?? null, acc: ll.acc ?? null};
+  proj().points.push(pt); save(); renderAll(); toast("✅ تمت إضافة النقطة");
+  return pt;
+}
 async function addPoint(ll) {
-  const p = proj();
-  const r = await dialog("نقطة جديدة", [
-    {name: "name", label: "اسم النقطة", value: "نقطة " + (p.points.length + 1)},
-    {name: "note", label: "ملاحظات", type: "textarea", value: ""},
-    {name: "color", label: "اللون", type: "color", value: "#14b8a6"}]);
-  if (!r) return;
-  p.points.push({id: uid(), name: r.name.trim() || "نقطة", note: r.note, color: r.color, lat: ll.lat, lng: ll.lng, alt: ll.alt ?? null, acc: ll.acc ?? null});
-  save(); renderAll(); toast("✅ تمت إضافة النقطة");
+  const r = await dialog("نقطة جديدة", pointFields(draftPoint()));
+  if (r) createPoint(r, ll);
+}
+/* إضافة نقطة من موقعي: النموذج يظهر فوراً والقراءة تتحسن أثناء الكتابة */
+async function addHere() {
+  let values = draftPoint();
+  const samples = [], started = Date.now(), span = Math.max(state.settings.avg || 4, 4) * 1000;
+  const collect = () => {
+    if (me && Date.now() - me.time < 15000 && samples.at(-1)?.time !== me.time && (!samples.length || Date.now() - started <= span)) samples.push(me);
+    const el = $("gpsLive"); if (!el) return;
+    const a = averageSamples(samples);
+    el.textContent = a ? `📡 دقة ±${Math.round(a.acc)} م — ${a.lat.toFixed(7)}, ${a.lng.toFixed(7)} (${samples.length} قراءة). ابق في مكانك حتى تحفظ.` : "⏳ بانتظار إشارة GPS… يمكنك تعبئة المعلومات الآن";
+  };
+  refreshPosition();
+  const timer = setInterval(collect, 500);
+  try {
+    for (;;) {
+      const pending = dialog("📍 نقطة حيث أقف", [{type: "html", html: '<div class="live" id="gpsLive"></div>'}, ...pointFields(values)],
+        [{id: "ok", text: "💾 حفظ", cls: "pri"}, {id: "photo", text: "💾 حفظ مع صورة", cls: "on"}, {id: null, text: "إلغاء"}]);
+      collect();
+      const r = await pending;
+      if (!r) return;
+      values = {name: r.name, ...readFields(r)};
+      collect();
+      const ll = averageSamples(samples);
+      if (!ll) { toast("لم تصل إشارة الموقع بعد، فعّل GPS ثم اضغط حفظ", 3500); refreshPosition(); continue; }
+      if (ll.acc > 20 && !(await confirmBox(`دقة الموقع ضعيفة (±${Math.round(ll.acc)} م). حفظ النقطة؟`))) continue;
+      const pt = createPoint(r, ll); map.setView(pt, Math.max(map.getZoom(), 18));
+      if (r.action === "photo") {
+        /* فتح الكاميرا يحتاج ضغطة مباشرة من المستخدم */
+        if (await dialog("التقاط صورة", [], [{id: "go", text: "📷 افتح الكاميرا", cls: "pri"}, {id: null, text: "لاحقاً"}])) pickPhoto(pt);
+      }
+      return;
+    }
+  } finally { clearInterval(timer); }
 }
 function movePoint(id, ll) {
   const pt = proj().points.find(x => x.id === id); if (!pt) return;
@@ -389,13 +445,11 @@ async function editPoint(id) {
   const pt = proj().points.find(x => x.id === id); if (!pt) return;
   const away = me ? ` — يبعد ${fmtLen(dist(me, pt))}` : "";
   const r = await dialog(pt.name + away, [
-    {name: "name", label: "الاسم", value: pt.name},
-    {name: "note", label: "ملاحظات", type: "textarea", value: pt.note || ""},
+    ...pointFields(pt),
     {name: "coords", label: "الإحداثيات (عرض، طول)", value: `${pt.lat.toFixed(7)}, ${pt.lng.toFixed(7)}`},
-    {name: "color", label: "اللون", type: "color", value: safeColor(pt.color)},
     {type: "html", html: `<label>${esc(pointInfo(pt))}</label>`}],
     [{id: "save", text: "💾 حفظ", cls: "pri"}, {id: "here", text: "🚶 انقلها لموقعي", cls: "on"},
-     {id: "tap", text: "👆 انقلها بالخريطة"}, {id: "guide", text: "🧭 وجّهني إليها"},
+     {id: "tap", text: "👆 انقلها بالخريطة"}, {id: "car", text: "🚗 طريق بالسيارة", cls: "pri"}, {id: "foot", text: "🚶 طريق مشياً", cls: "pri"},
      {id: "photo", text: "📷 إضافة صورة"}, {id: "photos", text: `🖼️ الصور (${pt.photos?.length || 0})`}, {id: "copy", text: "📋 نسخ الإحداثيات"},
      {id: "del", text: "🗑️ حذف", cls: "bad"}, {id: null, text: "إغلاق"}]);
   if (!r) return;
@@ -406,7 +460,7 @@ async function editPoint(id) {
     if (guideId === id) guideId = null;
     save(); return renderAll();
   }
-  pt.name = r.name.trim() || pt.name; pt.note = r.note; pt.color = r.color;
+  pt.name = r.name.trim() || pt.name; Object.assign(pt, readFields(r));
   const c = parseCoords(r.coords);
   if (r.action === "save" && c && (Math.abs(c.lat - pt.lat) > 1e-6 || Math.abs(c.lng - pt.lng) > 1e-6)) return movePoint(id, c);
   save(); renderAll();
@@ -415,26 +469,102 @@ async function editPoint(id) {
   if (r.action === "copy") navigator.clipboard?.writeText(`${pt.lat.toFixed(7)}, ${pt.lng.toFixed(7)}`).then(() => toast("📋 تم النسخ"), () => toast("تعذر النسخ"));
   if (r.action === "here") { const ll = await capture(); if (ll) movePoint(id, ll); }
   if (r.action === "tap") { openSheet(null); setMode("move", "اضغط على المكان الجديد للنقطة", id); }
-  if (r.action === "guide") { guideId = id; openSheet(null); setMode(null); updateGuide(); if (me) map.fitBounds([me, pt], {padding: [60, 60], maxZoom: 19}); }
+  if (r.action === "car" || r.action === "foot") startRoute(id, r.action);
 }
 function parseCoords(s) {
   const n = String(s).split(/[,،\s]+/).filter(Boolean).map(Number);
   return n.length === 2 && n.every(Number.isFinite) && Math.abs(n[0]) <= 90 && Math.abs(n[1]) <= 180 ? {lat: n[0], lng: n[1]} : null;
 }
-/* التوجيه إلى نقطة */
+/* ========== الملاحة على الطرق (خوادم OSRM العامة من FOSSGIS) ========== */
+let route = null, routeProfile = "car", routeBusy = false, routeAt = 0, routeSeq = 0;
+const routeLayer = L.layerGroup().addTo(map);
+const TURN = {left: "انعطف يساراً", right: "انعطف يميناً", "slight left": "مل يساراً", "slight right": "مل يميناً", "sharp left": "انعطف يساراً بحدة", "sharp right": "انعطف يميناً بحدة", straight: "استمر للأمام", uturn: "ارجع للخلف"};
+const fmtTime = s => s < 3600 ? Math.max(1, Math.round(s / 60)) + " دقيقة" : `${Math.floor(s / 3600)} ساعة و${Math.round(s % 3600 / 60)} دقيقة`;
+const routeTarget = () => proj().points.find(x => x.id === guideId);
+function startRoute(id, profile) {
+  stopRoute(); guideId = id; routeProfile = profile; openSheet(null); setMode(null);
+  if (!me) { showBanner("⏳ بانتظار موقعك لرسم الطريق…"); return refreshPosition(); }
+  fetchRoute(true);
+}
+function stopRoute() {
+  guideId = null; route = null; routeBusy = false; routeSeq++; routeLayer.clearLayers();
+  if (!mode) $("banner").style.display = "none";
+}
+async function fetchRoute(fit) {
+  const pt = routeTarget(); if (!pt || !me || routeBusy) return;
+  routeBusy = true; routeAt = Date.now(); const seq = ++routeSeq, from = {...me};
+  if (!route && !mode) showBanner("⏳ جاري البحث عن أقرب طريق…");
+  try {
+    const url = `https://routing.openstreetmap.de/routed-${routeProfile}/route/v1/driving/${from.lng},${from.lat};${pt.lng},${pt.lat}?overview=full&geometries=geojson&steps=true&alternatives=true`;
+    const res = await fetch(url, {signal: AbortSignal.timeout(15000)});
+    const data = await res.json();
+    if (seq !== routeSeq) return;
+    if (data.code !== "Ok" || !data.routes?.length) throw new Error("لا يوجد طريق مسجل");
+    /* نختار أقصر البدائل مسافةً */
+    const best = data.routes.reduce((a, b) => b.distance < a.distance ? b : a);
+    route = {id: pt.id, to: {lat: pt.lat, lng: pt.lng}, dist: best.distance, time: best.duration,
+      coords: best.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]})), steps: best.legs[0].steps};
+    drawRoute();
+    if (fit) map.fitBounds(L.latLngBounds([...route.coords, me, pt]), {padding: [60, 90], maxZoom: 18});
+    routeBusy = false; showRouteInfo();
+  } catch (err) {
+    if (seq !== routeSeq) return;
+    if (!mode) showBanner(`⚠️ تعذر رسم الطريق (${err.message === "لا يوجد طريق مسجل" ? err.message : "تأكد من الإنترنت"}). ستعاد المحاولة`);
+  } finally { if (seq === routeSeq) routeBusy = false; }
+}
+function drawRoute() {
+  routeLayer.clearLayers();
+  const line = (c, o) => L.polyline(c, {interactive: false, ...o}).addTo(routeLayer);
+  line(route.coords, {color: "#fff", weight: 10, opacity: .9});
+  line(route.coords, {color: "#2563eb", weight: 6});
+  /* الوصلتان خارج الطريق: من موقعك إلى الشارع ومن الشارع إلى النقطة */
+  const dash = {color: "#2563eb", weight: 3, dashArray: "4 8"};
+  if (me) line([me, route.coords[0]], dash);
+  line([route.coords.at(-1), route.to], dash);
+}
+/* أقرب مقطع من الطريق إلى موقعي */
+function nearestOnRoute() {
+  let best = {d: Infinity, i: 0};
+  const k = Math.cos(me.lat * Math.PI / 180), M = 111195;
+  const xy = p => ({x: (p.lng - me.lng) * k * M, y: (p.lat - me.lat) * M});
+  for (let i = 0; i < route.coords.length - 1; i++) {
+    const a = xy(route.coords[i]), b = xy(route.coords[i + 1]), dx = b.x - a.x, dy = b.y - a.y;
+    const t = Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(a.x + t * dx, a.y + t * dy);
+    if (d < best.d) best = {d, i};
+  }
+  return best;
+}
+function showRouteInfo() {
+  const pt = routeTarget(); if (!pt || !route || mode) return;
+  const near = me ? nearestOnRoute() : {i: 0};
+  let left = 0;
+  for (let i = near.i + 1; i < route.coords.length - 1; i++) left += dist(route.coords[i], route.coords[i + 1]);
+  if (me && route.coords[near.i + 1]) left += dist(me, route.coords[near.i + 1]);
+  const next = me && route.steps.slice(1).find(s => {
+    const [lng, lat] = s.maneuver.location;
+    return route.coords.findIndex(c => Math.abs(c.lat - lat) < 2e-6 && Math.abs(c.lng - lng) < 2e-6) > near.i;
+  });
+  let turn = "";
+  if (next) {
+    const [lng, lat] = next.maneuver.location;
+    const what = next.maneuver.type === "arrive" ? "الوصول" : /roundabout|rotary/.test(next.maneuver.type) ? "ادخل الدوار" : TURN[next.maneuver.modifier] || "استمر";
+    turn = ` | بعد ${fmtLen(dist(me, {lat, lng}))}: ${what}${next.name ? " — " + next.name : ""}`;
+  }
+  const done = me && dist(me, pt) < Math.max(15, me.acc);
+  showBanner(done ? `🏁 وصلت إلى ${pt.name}` : `${routeProfile === "car" ? "🚗" : "🚶"} ${pt.name}: ${fmtLen(left)} — ${fmtTime(route.time * left / (route.dist || 1))}${turn}`);
+}
 function updateGuide() {
-  if (guideLine) { map.removeLayer(guideLine); guideLine = null; }
-  const pt = proj().points.find(x => x.id === guideId);
-  if (!pt) { if (guideId) guideId = null; if (!mode) $("banner").style.display = "none"; return; }
+  if (!guideId) { if (!mode) $("banner").style.display = "none"; return; }
+  const pt = routeTarget();
+  if (!pt) return stopRoute();
   if (!me) return;
-  guideLine = L.polyline([me, pt], {color: "#2563eb", weight: 3, dashArray: "8 8", interactive: false}).addTo(map);
-  if (!mode) showBanner(`🧭 ${pt.name}: ${fmtLen(dist(me, pt))} — الاتجاه ${Math.round(bearing(me, pt))}°`);
+  const moved = route && dist(route.to, pt) > 2;
+  const off = route && nearestOnRoute().d > 40 + me.acc;
+  if ((!route || moved || off) && Date.now() - routeAt > 10000) fetchRoute(!route);
+  if (route) { drawRoute(); showRouteInfo(); }
 }
-function bearing(a, b) {
-  const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
-  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
-  return (Math.atan2(y, x) / r + 360) % 360;
-}
+
 
 /* ========== أوضاع التفاعل ========== */
 let mode = null, moveId = null;
@@ -444,7 +574,7 @@ function setMode(m, text, id) {
   $("addTap").classList.toggle("on", m === "add");
   if (m && m !== "measure") showBanner(text); else { $("banner").style.display = "none"; updateGuide(); }
 }
-$("bannerBtn").onclick = () => { if (mode) setMode(null); else { guideId = null; updateGuide(); } };
+$("bannerBtn").onclick = () => { if (mode) setMode(null); else stopRoute(); };
 map.on("click", e => {
   const ll = e.latlng.wrap();
   if (mode === "measure") addVertex(ll);
@@ -701,7 +831,7 @@ function toKML(p) {
   const x = s => esc(String(s ?? "").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ""));
   const c = a => a.map(q => `${q.lng},${q.lat},0`).join(" ");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(p.name)}</name>\n` +
-    p.points.map(q => `<Placemark><name>${x(q.name)}</name><description>${x(q.note)}</description><Point><coordinates>${c([q])}</coordinates></Point></Placemark>`).join("\n") +
+    p.points.map(q => `<Placemark><name>${x(q.name)}</name><description>${x([q.kind, q.phone, q.note, q.attrs].filter(Boolean).join("\n"))}</description><Point><coordinates>${c([q])}</coordinates></Point></Placemark>`).join("\n") +
     p.shapes.map(s => `<Placemark><name>${x(s.name)}</name>` + (s.type === "area"
       ? `<Polygon><outerBoundaryIs><LinearRing><coordinates>${c([...s.coords, s.coords[0]])}</coordinates></LinearRing></outerBoundaryIs></Polygon>`
       : `<LineString><coordinates>${c(s.coords)}</coordinates></LineString>`) + `</Placemark>`).join("\n") +
@@ -737,7 +867,7 @@ $("fileJson").onchange = async e => {
 
 /* ========== المشاريع ========== */
 function switchProject(id) {
-  state.current = id; guideId = null; measure.pts = []; measure.closed = false;
+  state.current = id; stopRoute(); measure.pts = []; measure.closed = false;
   save(); drawMeasure(); renderAll(); if (proj().points.length || proj().shapes.length) fitAll();
 }
 $("projSel").onchange = e => switchProject(e.target.value);
@@ -758,7 +888,7 @@ $("delProj").onclick = async () => {
 };
 
 /* ========== أزرار الإضافة والأدوات ========== */
-$("addHere").onclick = async () => { const ll = await capture(); if (ll) { map.setView(ll, Math.max(map.getZoom(), 18)); addPoint(ll); } };
+$("addHere").onclick = () => { openSheet(null); addHere(); };
 $("addTap").onclick = () => { const on = mode !== "add"; openSheet(null); setMode(on ? "add" : null, "اضغط على الخريطة لإضافة نقاط"); };
 $("addCenter").onclick = () => addPoint(map.getCenter().wrap());
 $("addManual").onclick = async () => {
@@ -856,6 +986,8 @@ const COLS = {
   note: ["note", "notes", "description", "desc", "ملاحظات", "الملاحظات", "الوصف", "وصف", "remarks"],
   e: ["easting", "east", "utme", "utmx", "الشرقيات", "شرقيات", "التشريق", "e", "x"],
   n: ["northing", "north", "utmn", "utmy", "الشماليات", "شماليات", "التشميل", "n", "y"],
+  kind: ["النوع", "نوع", "type", "category", "التصنيف"],
+  phone: ["الهاتف", "هاتف", "رقمالهاتف", "phone", "mobile", "الموبايل"],
   zone: ["zone", "utmzone", "النطاق", "الزون", "زون"],
   pair: ["coordinates", "coords", "coordinate", "latlng", "latlon", "location", "الاحداثيات", "احداثيات", "الموقع"]
 };
@@ -914,7 +1046,9 @@ function rowsToPoints(rows, opt) {
       if (lat !== null && lng !== null && !(lat === 0 && lng === 0)) c = {lat, lng};
     }
     if (!c) return bad.push(i + 1);
-    points.push({id: uid(), name: String(cell("name") ?? "").trim() || "نقطة " + (points.length + 1), note: String(cell("note") ?? ""), color: "#3b82f6", alt: parseNum(cell("alt")), ...c});
+    const mapped = ["name", "lat", "lng", "pair", "e", "n", "zone", "alt", "note", "kind", "phone"].map(k => opt[k]).filter(j => j >= 0);
+    const attrs = r.map((v, j) => { const h = String(rows[opt.headerRow]?.[j] ?? "").trim(); return h && !mapped.includes(j) && String(v).trim() !== "" ? `${h}: ${String(v).replace(/\s+/g, " ")}` : null; }).filter(Boolean).join("\n");
+    points.push({id: uid(), name: String(cell("name") ?? "").trim() || "نقطة " + (points.length + 1), note: String(cell("note") ?? ""), attrs, kind: String(cell("kind") ?? "").trim(), phone: String(cell("phone") ?? "").trim(), color: "#3b82f6", alt: parseNum(cell("alt")), ...c});
   });
   return {points, bad};
 }
@@ -951,12 +1085,12 @@ $("fileXlsx").onchange = async e => {
       sel("e", "UTM شرقيات"), sel("n", "UTM شماليات"), sel("zone", "عمود النطاق"),
       {name: "utmZone", label: "نطاق UTM الافتراضي (العراق 37-39)", type: "number", value: 38},
       {name: "south", label: "نصف الكرة", type: "select", value: "0", options: [["0", "شمالي"], ["1", "جنوبي"]]},
-      sel("alt", "الارتفاع"), sel("note", "الملاحظات"),
+      sel("alt", "الارتفاع"), sel("note", "الملاحظات"), sel("kind", "النوع"), sel("phone", "الهاتف"),
       {name: "swap", label: looksSwapped ? "⚠️ يبدو أن العرض والطول معكوسان" : "تبديل العرض والطول", type: "select", value: looksSwapped ? "1" : "0", options: [["0", "بدون تبديل"], ["1", "بدّل بينهما"]]}],
       [{id: "new", text: "مشروع جديد", cls: "pri"}, {id: "add", text: "دمج بالحالي"}, {id: null, text: "إلغاء"}]);
     if (!r) return;
     const opt = {headerRow: row, mode: r.mode, utmZone: +r.utmZone, south: r.south === "1", swap: r.swap === "1"};
-    ["name", "lat", "lng", "pair", "e", "n", "zone", "alt", "note"].forEach(k => opt[k] = +r[k]);
+    ["name", "lat", "lng", "pair", "e", "n", "zone", "alt", "note", "kind", "phone"].forEach(k => opt[k] = +r[k]);
     const {points, bad} = rowsToPoints(rows, opt);
     if (!points.length) throw new Error("لم تُقرأ أي نقطة، راجع مطابقة الأعمدة");
     if (!(await dialog(`ستضاف ${points.length} نقطة` + (bad.length ? ` — رُفض ${bad.length} صف: ${bad.slice(0, 15).join("، ")}${bad.length > 15 ? "…" : ""}` : ""), [], [{id: "ok", text: "متابعة", cls: "pri"}, {id: null, text: "إلغاء"}]))) return;
@@ -975,8 +1109,8 @@ function writeBook(sheets, name) {
 }
 $("expXlsx").onclick = () => {
   const p = proj();
-  writeBook([["النقاط", [["الاسم", "خط العرض", "خط الطول", "الارتفاع", "ملاحظات", "النطاق", "شرقيات", "شماليات"],
-    ...p.points.map(q => { const u = toUTM(q.lat, q.lng); return [q.name, q.lat, q.lng, q.alt ?? "", q.note || "", u ? u.zone : "", u ? +u.e.toFixed(3) : "", u ? +u.n.toFixed(3) : ""]; })]],
+  writeBook([["النقاط", [["الاسم", "خط العرض", "خط الطول", "الارتفاع", "ملاحظات", "النطاق", "شرقيات", "شماليات", "النوع", "الهاتف", "معلومات إضافية"],
+    ...p.points.map(q => { const u = toUTM(q.lat, q.lng); return [q.name, q.lat, q.lng, q.alt ?? "", q.note || "", u ? u.zone : "", u ? +u.e.toFixed(3) : "", u ? +u.n.toFixed(3) : "", q.kind || "", q.phone || "", q.attrs || ""]; })]],
     ["القياسات", [["الاسم", "النوع", "الطول أو المحيط (م)", "المساحة (م²)", "المساحة (دونم)"],
     ...p.shapes.map(s => { const area = s.type === "area", a = area ? polyArea(s.coords) : 0; return [s.name, area ? "مساحة" : "مسار", +pathLength(s.coords, area).toFixed(2), area ? +a.toFixed(2) : "", area ? +(a / 2500).toFixed(4) : ""]; })]]], `${fileSafe(p.name)}.xlsx`);
 };
@@ -1017,24 +1151,41 @@ function trackUI() {
   $("track").textContent = t ? `⏹️ إيقاف وحفظ — ${fmtLen(pathLength(t.coords))}` : "⏺️ بدء تسجيل المسار أثناء المشي";
 }
 function recordTrack() {
-  const t = state.track; if (!t || !me || me.acc > 20) return;
+  if (!state.track || state.track.native || !me) return;
+  if (addTrackFix(me)) { save(); drawTrack(); trackUI(); }
+}
+function addTrackFix(fix) {
+  const t = state.track; if (fix.acc > 20) return false;
   const last = t.coords.at(-1);
   /* تجاهل اهتزاز GPS أثناء الوقوف */
-  if (last && dist(last, me) < Math.max(3, me.acc * .5)) return;
-  t.coords.push({lat: me.lat, lng: me.lng, alt: me.alt});
-  save(); drawTrack(); trackUI();
+  if (last && dist(last, fix) < Math.max(3, fix.acc * .5)) return false;
+  t.coords.push({lat: fix.lat, lng: fix.lng, alt: fix.alt});
+  return true;
 }
+/* سحب النقاط التي سجلتها خدمة الخلفية */
+function syncNativeTrack() {
+  const t = state.track; if (!t?.native || !window.AndroidBridge) return;
+  const lines = String(window.AndroidBridge.getTrack(t.read || 0) || "").split("\n").filter(Boolean);
+  if (!lines.length) return;
+  lines.forEach(l => { const [, lat, lng, alt, acc] = l.split(",").map((x, i) => i === 3 && x === "" ? null : Number(x)); if (Number.isFinite(lat) && Number.isFinite(lng)) addTrackFix({lat, lng, alt, acc}); });
+  t.read = (t.read || 0) + lines.length; save(); drawTrack(); trackUI();
+}
+setInterval(syncNativeTrack, 3000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNativeTrack(); });
 $("track").onclick = () => {
   const t = state.track;
   if (!t) {
-    state.track = {pid: state.current, coords: []};
-    recordTrack(); if (!wantWake) $("wake").click();
-    toast("بدأ التسجيل، أبق الصفحة مفتوحة والشاشة مضاءة", 4000);
+    const native = !!window.AndroidBridge?.startTracking;
+    if (native && !window.AndroidBridge.startTracking()) return toast("امنح صلاحية الموقع الدقيق ثم أعد المحاولة", 3500);
+    state.track = {pid: state.current, coords: [], native, read: 0};
+    if (native) toast("بدأ التسجيل ويستمر في الخلفية وعند قفل الشاشة", 4000);
+    else { recordTrack(); if (!wantWake) $("wake").click(); toast("تنبيه: المتصفح يوقف التتبع في الخلفية. أبق الشاشة مضاءة أو استخدم تطبيق الأندرويد", 6000); }
   } else {
+    if (t.native) { syncNativeTrack(); window.AndroidBridge?.stopTracking(); }
     const p = state.projects.find(x => x.id === t.pid) || proj();
     if (t.coords.length > 1) { p.shapes.push({id: uid(), name: "مسار " + stamp(), type: "line", coords: t.coords, color: "#ec4899"}); toast("✅ حُفظ المسار"); }
     else toast("المسار قصير ولم يحفظ");
-    delete state.track; if (wantWake) $("wake").click(); renderAll();
+    delete state.track; if (!t.native && wantWake) $("wake").click(); renderAll();
   }
   save(); drawTrack(); trackUI();
 };
@@ -1091,6 +1242,112 @@ $("geoSearch").onclick = async () => {
 /* ========== مدة تثبيت القراءة ========== */
 const avgLabel = () => $("avgTime").textContent = `🎯 مدة تثبيت قراءة GPS: ${state.settings.avg || 4} ثانية`;
 $("avgTime").onclick = () => { const o = [4, 10, 30, 60]; state.settings.avg = o[(o.indexOf(state.settings.avg || 4) + 1) % o.length]; save(); avgLabel(); };
+
+/* ========== التصدير الجغرافي: GeoJSON و KMZ و Shapefile ========== */
+const closeRing = c => [...c, c[0]];
+const xyOf = c => [c.lng, c.lat];
+/* مساحة موقعة: موجبة تعني عكس عقارب الساعة */
+const signedArea = r => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + (a[0] - r[0][0]) * (b[1] - r[0][1]) - (b[0] - r[0][0]) * (a[1] - r[0][1]); }, 0) / 2;
+const orient = (r, ccw) => (signedArea(r) > 0) === ccw ? r : [...r].reverse();
+const pointProps = p => ({name: p.name, kind: p.kind || "", phone: p.phone || "", note: p.note || "", info: p.attrs || "", lat: p.lat, lon: p.lng, alt: p.alt ?? null});
+const shapeProps = s => ({name: s.name, length_m: +pathLength(s.coords, s.type === "area").toFixed(2), area_m2: s.type === "area" ? +polyArea(s.coords).toFixed(2) : null});
+function toGeoJSON(p) {
+  const f = (type, coordinates, properties) => ({type: "Feature", geometry: {type, coordinates}, properties});
+  return {type: "FeatureCollection", features: [
+    ...p.points.map(q => f("Point", q.alt != null ? [q.lng, q.lat, +q.alt] : xyOf(q), pointProps(q))),
+    ...p.shapes.map(s => s.type === "area" ? f("Polygon", [orient(closeRing(s.coords).map(xyOf), true)], shapeProps(s)) : f("LineString", s.coords.map(xyOf), shapeProps(s)))]};
+}
+$("expGeo").onclick = () => saveFile(new Blob([JSON.stringify(toGeoJSON(proj()))], {type: "application/geo+json"}), `${fileSafe(proj().name)}.geojson`);
+$("expKmz").onclick = async () => {
+  if (!window.JSZip) return toast("مكتبة الضغط لم تحمل");
+  const z = new JSZip(); z.file("doc.kml", toKML(proj()));
+  saveFile(await z.generateAsync({type: "blob", compression: "DEFLATE", mimeType: "application/vnd.google-earth.kmz"}), `${fileSafe(proj().name)}.kmz`);
+};
+
+/* ملف الخصائص DBF بترميز UTF-8 */
+function dbfFile(fields, records) {
+  const enc = new TextEncoder(), head = 33 + 32 * fields.length, size = 1 + fields.reduce((s, f) => s + f.len, 0);
+  const buf = new Uint8Array(head + size * records.length + 1), v = new DataView(buf.buffer), now = new Date();
+  buf.set([3, now.getFullYear() - 1900, now.getMonth() + 1, now.getDate()]);
+  v.setUint32(4, records.length, true); v.setUint16(8, head, true); v.setUint16(10, size, true);
+  fields.forEach((f, i) => { const o = 32 + 32 * i; buf.set(enc.encode(f.name), o); buf[o + 11] = f.type.charCodeAt(0); buf[o + 16] = f.len; buf[o + 17] = f.dec || 0; });
+  buf[head - 1] = 13;
+  records.forEach((rec, r) => {
+    let o = head + r * size; buf.fill(32, o, o + size); o++;
+    fields.forEach((f, i) => {
+      const val = rec[i];
+      if (f.type === "N") { if (val != null && val !== "") { const t = Number(val).toFixed(f.dec || 0).slice(0, f.len); buf.set(enc.encode(t), o + f.len - t.length); } }
+      else {
+        let n = 0;
+        for (const ch of String(val ?? "").replace(/\s*\n\s*/g, " | ")) { const b = enc.encode(ch); if (n + b.length > f.len) break; buf.set(b, o + n); n += b.length; }
+      }
+      o += f.len;
+    });
+  });
+  buf[buf.length - 1] = 26;
+  return buf;
+}
+/* ملفا الهندسة SHP و SHX. الأنواع: 1 نقطة، 3 خط، 5 مضلع */
+function shpFiles(type, geoms) {
+  const sizes = geoms.map(g => type === 1 ? 20 : 48 + 16 * g.length);
+  const shp = new DataView(new ArrayBuffer(100 + sizes.reduce((a, b) => a + b + 8, 0))), shx = new DataView(new ArrayBuffer(100 + 8 * geoms.length));
+  const all = type === 1 ? geoms : geoms.flat();
+  const box = pts => pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+  const total = box(all);
+  for (const d of [shp, shx]) { d.setInt32(0, 9994); d.setInt32(24, d.byteLength / 2); d.setInt32(28, 1000, true); d.setInt32(32, type, true); total.forEach((n, i) => d.setFloat64(36 + 8 * i, n, true)); }
+  let o = 100;
+  geoms.forEach((g, i) => {
+    shx.setInt32(100 + 8 * i, o / 2); shx.setInt32(104 + 8 * i, sizes[i] / 2);
+    shp.setInt32(o, i + 1); shp.setInt32(o + 4, sizes[i] / 2); o += 8;
+    shp.setInt32(o, type, true);
+    let q = o + 4;
+    const put = n => { shp.setFloat64(q, n, true); q += 8; };
+    if (type === 1) { put(g[0]); put(g[1]); }
+    else {
+      box(g).forEach(put);
+      shp.setInt32(q, 1, true); shp.setInt32(q + 4, g.length, true); shp.setInt32(q + 8, 0, true); q += 12;
+      g.forEach(([x, y]) => { put(x); put(y); });
+    }
+    o += sizes[i];
+  });
+  return {shp: shp.buffer, shx: shx.buffer};
+}
+const WGS_WKT = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+const utmWkt = (z, south) => `PROJCS["WGS_1984_UTM_Zone_${z}${south ? "S" : "N"}",${WGS_WKT},PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",${south ? "10000000.0" : "0.0"}],PARAMETER["Central_Meridian",${z * 6 - 183}.0],PARAMETER["Scale_Factor",0.9996],PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]`;
+async function buildShapefile(p, useUTM) {
+  const first = p.points[0] || p.shapes[0]?.coords[0];
+  let project = xyOf, wkt = WGS_WKT;
+  if (useUTM) {
+    const u = toUTM(first.lat, first.lng), south = u.hemi === "S";
+    project = c => proj4("WGS84", utmDef(u.zone, south), [c.lng, c.lat]); wkt = utmWkt(u.zone, south);
+  }
+  const zip = new JSZip();
+  const layer = (name, type, items, geom, fields, record) => {
+    if (!items.length) return;
+    const {shp, shx} = shpFiles(type, items.map(geom));
+    zip.file(name + ".shp", shp); zip.file(name + ".shx", shx); zip.file(name + ".dbf", dbfFile(fields, items.map(record)));
+    zip.file(name + ".prj", wkt); zip.file(name + ".cpg", "UTF-8");
+  };
+  const C = (name, len) => ({name, type: "C", len}), N = (name, len, dec) => ({name, type: "N", len, dec});
+  layer("points", 1, p.points, project,
+    [C("NAME", 254), C("KIND", 60), C("PHONE", 30), C("NOTE", 254), C("INFO", 254), N("LAT", 13, 8), N("LON", 13, 8), N("ALT", 10, 2)],
+    q => [q.name, q.kind, q.phone, q.note, q.attrs, q.lat, q.lng, q.alt]);
+  const fields = [C("NAME", 254), N("LENGTH_M", 16, 2), N("AREA_M2", 18, 2)];
+  const record = s => { const x = shapeProps(s); return [x.name, x.length_m, x.area_m2]; };
+  layer("lines", 3, p.shapes.filter(s => s.type !== "area"), s => s.coords.map(project), fields, record);
+  /* الحلقة الخارجية للمضلع في Shapefile باتجاه عقارب الساعة */
+  layer("polygons", 5, p.shapes.filter(s => s.type === "area"), s => orient(closeRing(s.coords).map(project), false), fields, record);
+  return zip.generateAsync({type: "blob", compression: "DEFLATE"});
+}
+$("expShp").onclick = async () => {
+  const p = proj();
+  if (!window.JSZip) return toast("مكتبة الضغط لم تحمل");
+  if (!p.points.length && !p.shapes.length) return toast("المشروع فارغ");
+  const r = await dialog("تصدير Shapefile", [{name: "crs", label: "نظام الإحداثيات", type: "select", value: "wgs", options: [["wgs", "WGS84 جغرافي (EPSG:4326)"], ...(window.proj4 ? [["utm", "UTM متري (نطاق أول عنصر)"]] : [])]}],
+    [{id: "ok", text: "تصدير", cls: "pri"}, {id: null, text: "إلغاء"}]);
+  if (r) saveFile(await buildShapefile(p, r.crs === "utm"), `${fileSafe(p.name)}_shp.zip`);
+};
+
 
 /* ========== التشغيل ========== */
 (async function init() {
