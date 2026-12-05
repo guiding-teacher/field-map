@@ -39,9 +39,12 @@ class MainActivity : ComponentActivity() {
 
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val photo = cameraFile
+        val clip = result.data?.clipData
+        val many = clip?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } }
         val uri = result.data?.data
             ?: photo?.takeIf { it.length() > 0 }?.let { FileProvider.getUriForFile(this, "$packageName.files", it) }
-        fileCallback?.onReceiveValue(if (result.resultCode == RESULT_OK && uri != null) arrayOf(uri) else null)
+        val picked = many ?: uri?.let { arrayOf(it) }
+        fileCallback?.onReceiveValue(if (result.resultCode == RESULT_OK) picked else null)
         fileCallback = null
     }
 
@@ -89,6 +92,7 @@ class MainActivity : ComponentActivity() {
                 val pick = Intent(Intent.ACTION_GET_CONTENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(if (image) "image/*" else "*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
                 val chooser = Intent.createChooser(pick, "اختر ملفاً")
                 if (image) {
                     val file = File(cacheDir, "photo_${System.currentTimeMillis()}.jpg")

@@ -29,7 +29,7 @@ header select{flex:1;min-width:0;font-weight:700}
 #gps{position:fixed;z-index:999;top:calc(74px + env(safe-area-inset-top));right:8px;border-radius:99px;padding:6px 12px;font-size:12px}
 .fabs{position:fixed;z-index:999;left:8px;top:calc(114px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
 .fabs button{width:46px;height:46px;padding:0;font-size:20px;border-radius:14px}
-nav{position:fixed;z-index:1001;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
+nav{position:fixed;z-index:1001;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
 nav button{background:transparent;border-color:transparent;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px}
 nav button span{font-size:20px}
 nav button.act{background:var(--card);border-color:var(--pri)}
@@ -49,8 +49,19 @@ nav button.act{background:var(--card);border-color:var(--pri)}
 .stats b{display:block;font-size:15px;color:var(--pri)}
 .stats small{color:var(--mut);font-size:11px}
 #cross{position:fixed;z-index:500;top:50%;left:50%;transform:translate(-50%,-50%);font-size:34px;color:#dc2626;pointer-events:none;display:none;text-shadow:0 0 3px #fff}
-#banner{position:fixed;z-index:1002;top:calc(112px + env(safe-area-inset-top));right:8px;left:64px;border-radius:14px;padding:10px;display:none;align-items:center;gap:8px;font-size:13px}
-#banner span{flex:1}
+#banner{position:fixed;z-index:1002;top:calc(8px + env(safe-area-inset-top));right:8px;left:8px;border-radius:16px;padding:8px;display:none;flex-wrap:wrap;gap:6px;font-size:13px}
+#banner span{white-space:pre-line;flex:1 1 100%;line-height:1.6;max-height:4.8em;overflow:auto;padding:0 4px}
+#banner button{flex:1;padding:8px}
+#banner [hidden]{display:none}
+body.tool header{visibility:hidden}
+body.tool #gps{top:calc(var(--bar,130px) + env(safe-area-inset-top))}
+body.tool .fabs{top:calc(var(--bar,130px) + env(safe-area-inset-top))}
+.item.sel{border-color:var(--pri);background:var(--card)}
+.item input[type=checkbox]{width:20px;height:20px;flex:none}
+.item button{padding:8px}
+#vertices table{width:100%;border-collapse:collapse;font-size:10px;margin-top:8px;direction:ltr}
+#vertices td,#vertices th{border:1px solid var(--line);padding:3px;text-align:center}
+.fabs button{width:42px;height:42px;font-size:18px}
 #toast{position:fixed;z-index:3000;top:45%;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;max-width:85vw;text-align:center}
 #toast.show{opacity:1}
 #modal{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px}
@@ -94,7 +105,7 @@ input[type=color]{height:44px;padding:4px}
   <button class="glass" id="btnNorth" title="إرجاع الشمال للأعلى"><b>⬆️</b></button>
 </div>
 
-<div id="banner" class="glass"><span></span><button id="bannerBtn">إنهاء</button></div>
+<div id="banner" class="glass"><span></span><button id="barUndo">↩️ تراجع</button><button class="pri" id="barSave">💾 حفظ</button><button class="on" id="bannerBtn">✔️ تم</button></div>
 
 <!-- لوحة النقاط -->
 <section class="sheet glass" id="s-points">
@@ -143,9 +154,30 @@ input[type=color]{height:44px;padding:4px}
 </section>
 
 <!-- لوحة المشروع -->
+<section class="sheet glass" id="s-draw">
+  <h3>رسم جديد <small class="mut">طبقات Shapefile</small></h3>
+  <div class="grid">
+    <button class="pri" id="newLayerBtn">＋ طبقة جديدة</button>
+    <button class="pri" data-import-shp>📥 تحميل Shapefile</button>
+  </div>
+  <div id="layerList"></div>
+  <div class="grid" style="margin-top:10px">
+    <button id="drawHere">🚶 رأس من موقعي</button>
+    <button id="drawCenter">⌖ من مركز الشاشة</button>
+    <button id="drawCoord">⌨️ بإحداثيات</button>
+    <button id="drawUndo">↩️ تراجع</button>
+    <button class="on" id="drawFinish">💾 حفظ المعلم</button>
+    <button class="bad" id="drawCancel">مسح الرسم الحالي</button>
+    <button id="snapBtn">🧲 الالتقاط: مفعل</button>
+    <button id="expLayers">🗂️ تصدير كل الطبقات</button>
+  </div>
+  <div id="vertices"></div>
+</section>
+
 <section class="sheet glass" id="s-project">
   <h3>المشروع والملفات</h3>
   <div class="grid">
+    <button class="pri full" data-import-shp>📥 تحميل Shapefile / GeoJSON</button>
     <button class="pri full" id="btnImport">📂 تحميل KML / KMZ / GPX</button>
     <button class="pri full" id="btnExcel">📊 تحميل نقاط من Excel / CSV</button>
     <button id="expXlsx">⬇️ تصدير Excel</button>
@@ -169,14 +201,16 @@ input[type=color]{height:44px;padding:4px}
 </section>
 
 <nav class="glass">
+  <button data-s="project"><span>📁</span>المشروع</button>
   <button data-s="points"><span>📌</span>النقاط</button>
   <button data-s="add"><span>➕</span>إضافة</button>
   <button data-s="measure"><span>📐</span>القياس</button>
-  <button data-s="project"><span>📁</span>المشروع</button>
+  <button data-s="draw"><span>✏️</span>رسم جديد</button>
 </nav>
 
 <input type="file" id="fileKml" hidden>
 <input type="file" id="fileXlsx" accept=".xlsx,.xls,.csv,.ods" hidden>
+<input type="file" id="fileShp" multiple hidden>
 <input type="file" id="filePhoto" accept="image/*" hidden>
 <input type="file" id="fileJson" accept=".json,application/json" hidden>
 <div id="modal"><form></form></div>
@@ -475,7 +509,7 @@ function removePoints(ids) {
   save(); renderAll(); toast(`🗑️ حذفت ${trash.points.length} نقطة، يمكنك التراجع`);
 }
 async function editPoint(id) {
-  if (mode === "measure") { const pt = proj().points.find(x => x.id === id); return addVertex(pt); }
+  if (mode === "measure" || mode === "draw") { const pt = proj().points.find(x => x.id === id); return mode === "draw" ? addDraft(pt, true) : addVertex(pt); }
   if (mode) return;
   const pt = proj().points.find(x => x.id === id); if (!pt) return;
   const away = me ? ` — يبعد ${fmtLen(dist(me, pt))}` : "";
@@ -520,7 +554,7 @@ function startRoute(id, profile) {
 }
 function stopRoute() {
   guideId = null; route = null; routeBusy = false; routeSeq++; routeLayer.clearLayers();
-  if (!mode) $("banner").style.display = "none";
+  if (!mode) hideBanner();
 }
 async function fetchRoute(fit) {
   const pt = routeTarget(); if (!pt || !me || routeBusy) return;
@@ -587,7 +621,7 @@ function showRouteInfo() {
   showBanner(done ? `🏁 وصلت إلى ${pt.name}` : `${routeProfile === "car" ? "🚗" : "🚶"} ${pt.name}: ${fmtLen(left)} — ${fmtTime(route.time * left / (route.dist || 1))}${turn}`);
 }
 function updateGuide() {
-  if (!guideId) { if (!mode) $("banner").style.display = "none"; return; }
+  if (!guideId) { if (!mode) hideBanner(); return; }
   const pt = routeTarget();
   if (!pt) return stopRoute();
   if (!me) return;
@@ -600,16 +634,44 @@ function updateGuide() {
 
 /* ========== أوضاع التفاعل ========== */
 let mode = null, moveId = null;
-function showBanner(text) { $("banner").style.display = "flex"; $("banner").firstElementChild.textContent = text; }
-function setMode(m, text, id) {
-  mode = m; moveId = id || null;
-  $("addTap").classList.toggle("on", m === "add");
-  if (m && m !== "measure") showBanner(text); else { $("banner").style.display = "none"; updateGuide(); }
+function showBanner(text, tools = {}) {
+  $("banner").style.display = "flex"; document.body.classList.add("tool");
+  $("banner").firstElementChild.textContent = text;
+  $("barUndo").hidden = !tools.undo; $("barSave").hidden = !tools.save;
+  document.body.style.setProperty("--bar", $("banner").offsetHeight + 16 + "px");
 }
-$("bannerBtn").onclick = () => { if (mode) setMode(null); else stopRoute(); };
+function hideBanner() { $("banner").style.display = "none"; document.body.classList.remove("tool"); }
+let modeText = "";
+/* تعليمات الأداة المفتوحة مكان شريط المشروع */
+function refreshBar() {
+  if (!mode) return;
+  if (mode === "measure") {
+    const {pts, type, closed} = measure, area = type === "area";
+    const value = pts.length > 1 ? (area && pts.length > 2 ? ` | ${fmtArea(polyArea(pts))}` : ` | ${fmtLen(pathLength(pts))}`) : "";
+    return showBanner(`📐 ${area ? "قياس مساحة" : "مسطرة"}: ${closed ? "اكتمل القياس" : "اضغط على الخريطة لإضافة نقطة"} (${pts.length})${value}`, {undo: true, save: !closed});
+  }
+  if (mode === "draw") {
+    const l = activeDraw(); if (!l) return;
+    const c = draft.pts.at(-1), u = c && toUTM(c.lat, c.lng);
+    const how = l.geom === "point" ? "اضغط لوضع نقطة" : l.geom === "line" ? "اضغط لإضافة رؤوس الخط ثم «حفظ»" : "اضغط لإضافة الرؤوس، واضغط الرأس الأول أو «حفظ»";
+    return showBanner(`✏️ ${l.name}: ${how} (${draft.pts.length})${c ? `\n\u2066${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}${u ? ` | E ${u.e.toFixed(1)} N ${u.n.toFixed(1)}` : ""}\u2069` : ""}`, {undo: l.geom !== "point", save: l.geom !== "point"});
+  }
+  showBanner(modeText);
+}
+function setMode(m, text, id) {
+  mode = m; moveId = id || null; modeText = text || "";
+  $("addTap").classList.toggle("on", m === "add");
+  updateCross();
+  if (m) refreshBar(); else { hideBanner(); updateGuide(); }
+}
+const updateCross = () => $("cross").style.display = ["add", "measure", "draw"].includes(sheet) || mode === "measure" || mode === "draw" ? "block" : "none";
+$("bannerBtn").onclick = () => { if (mode) { setMode(null); openSheet(null); } else stopRoute(); };
+$("barUndo").onclick = () => $(mode === "draw" ? "drawUndo" : "mUndo").click();
+$("barSave").onclick = () => mode === "draw" ? finishDraft() : calculate();
 map.on("click", e => {
   const ll = e.latlng.wrap();
   if (mode === "measure") addVertex(ll);
+  else if (mode === "draw") addDraft(ll);
   else if (mode === "add") addPoint(ll);
   else if (mode === "move") { const id = moveId; setMode(null); movePoint(id, ll); }
   else openSheet(null);
@@ -622,15 +684,12 @@ function openSheet(name) {
   sheet = name;
   document.querySelectorAll(".sheet").forEach(s => s.classList.toggle("open", s.id === "s-" + name));
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("act", b.dataset.s === name));
-  if (name === "measure") { setMode("measure"); }
-  else if (name) { setMode(null); }
-  $("cross").style.display = name === "add" || name === "measure" ? "block" : "none";
+  if (name === "measure") setMode("measure");
+  if (name === "draw") { if (activeDraw() && draft.pts.length) setMode("draw"); renderLayerList(); }
+  updateCross();
   if (name === "points") renderList();
 }
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  const n = b.dataset.s;
-  if (sheet === n) { openSheet(null); if (mode === "measure") setMode(null); } else openSheet(n);
-});
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => openSheet(sheet === b.dataset.s ? null : b.dataset.s));
 
 /* ========== القياس ========== */
 let measure = {type: "area", pts: [], closed: false}, liveLine = null;
@@ -694,7 +753,8 @@ function drawMeasure() {
   $("stArea").textContent = isArea && pts.length >= 3 ? fmtArea(polyArea(pts)) : "—";
   $("mResult").innerHTML = closed ? resultHTML() : "";
   $("mLine").classList.toggle("on", !isArea); $("mArea").classList.toggle("on", isArea);
-  updateLive();
+  updateLive(); refreshBar();
+  state.measure = {pid: state.current, ...measure}; save();
 }
 function resultHTML() {
   const {pts, type} = measure;
@@ -826,6 +886,16 @@ function screenshot() {
   };
   const dot = (p, color, r = 7) => { const c = px(p); g.beginPath(); g.arc(c.x, c.y, r, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke(); };
   proj().shapes.forEach(s => path(s.coords, safeColor(s.color), s.type === "area"));
+  layersOf().filter(l => l.visible).forEach(l => feats(l).forEach(f => {
+    const color = safeColor(l.color);
+    if (l.geom === "point") return dot(f.g, color, 6);
+    if (l.geom === "line") return f.g.forEach(q => path(q, color, false));
+    f.g.forEach(poly => {
+      g.beginPath(); poly.forEach(r => { r.forEach((c, i) => { const q = px(c); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.closePath(); });
+      if (l.fill) { g.globalAlpha = .18; g.fillStyle = color; g.fill("evenodd"); g.globalAlpha = 1; }
+      g.strokeStyle = color; g.lineWidth = 3; g.stroke();
+    });
+  }));
   const groups = new Set();
   proj().points.forEach(p => {
     const m = markers.get(p.id), parent = cluster && m ? cluster.getVisibleParent(m) : m;
@@ -900,10 +970,10 @@ $("fileKml").onchange = async e => {
   } catch (err) { toast("⚠️ " + err.message, 4000); }
 };
 function fitAll() {
-  const p = proj(), all = [...p.points, ...p.shapes.flatMap(s => s.coords)];
+  const p = proj(), all = [...p.points, ...p.shapes.flatMap(s => s.coords), ...layerCoords(p)];
   if (!all.length) return toast("المشروع فارغ");
   follow = false; $("btnLocate").classList.remove("on");
-  map.fitBounds(L.latLngBounds(all), {padding: [70, 70], maxZoom: 18, animate: false});
+  map.fitBounds(boundsOf(all), {padding: [70, 70], maxZoom: 18, animate: false});
 }
 
 /* ========== التصدير والنسخ الاحتياطي ========== */
@@ -915,6 +985,13 @@ function toKML(p) {
     p.shapes.map(s => `<Placemark><name>${x(s.name)}</name>` + (s.type === "area"
       ? `<Polygon><outerBoundaryIs><LinearRing><coordinates>${c([...s.coords, s.coords[0]])}</coordinates></LinearRing></outerBoundaryIs></Polygon>`
       : `<LineString><coordinates>${c(s.coords)}</coordinates></LineString>`) + `</Placemark>`).join("\n") +
+    layersOf(p).map(l => `<Folder><name>${x(l.name)}</name>` + feats(l).map((f, i) => {
+      const ring = r => `<LinearRing><coordinates>${c([...r, r[0]])}</coordinates></LinearRing>`;
+      const geo = l.geom === "point" ? [`<Point><coordinates>${c([f.g])}</coordinates></Point>`]
+        : l.geom === "line" ? f.g.map(q => `<LineString><coordinates>${c(q)}</coordinates></LineString>`)
+        : f.g.map(poly => `<Polygon>${poly.map((r, k) => { const tag = k ? "innerBoundaryIs" : "outerBoundaryIs"; return `<${tag}>${ring(r)}</${tag}>`; }).join("")}</Polygon>`);
+      return `<Placemark><name>${x(featureName(f, i))}</name>${geo.length > 1 ? `<MultiGeometry>${geo.join("")}</MultiGeometry>` : geo[0] || ""}</Placemark>`;
+    }).join("") + `</Folder>`).join("") +
     `\n</Document></kml>`;
 }
 const fileSafe = n => n.replace(/[\\/:*?"<>|]/g, "_");
@@ -930,7 +1007,9 @@ $("backup").onclick = async () => {
     for (const q of p.points) for (const k of q.photos || []) photos[k] = await dbGet("photo:" + k);
     for (const s of p.shapes) if (s.shot) photos["shot:" + s.shot] = await dbGet("shot:" + s.shot);
   }
-  saveFile(new Blob([JSON.stringify({...state, photos})], {type: "application/json"}), `backup_${stamp()}.json`);
+  const layerData = {};
+  for (const p of state.projects) { await loadLayers(p); for (const l of layersOf(p)) layerData[l.id] = feats(l); }
+  saveFile(new Blob([JSON.stringify({...state, photos, layerData})], {type: "application/json"}), `backup_${stamp()}.json`);
 };
 $("restore").onclick = () => $("fileJson").click();
 $("fileJson").onchange = async e => {
@@ -946,16 +1025,24 @@ $("fileJson").onchange = async e => {
         const img = data.photos?.["shot:" + s.shot]; let shot = null;
         if (/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(img || "")) { shot = uid(); dbSet("shot:" + shot, img); }
         return {...s, id: uid(), shot};
+      }),
+      layers: (p.layers || []).filter(l => ["point", "line", "polygon"].includes(l.geom)).map(l => {
+        const n = uid() + Math.random().toString(36).slice(2, 5), list = data.layerData?.[l.id] || [];
+        LD.set(n, list); dbSet("layer:" + n, list);
+        return {...l, id: n, name: String(l.name), color: safeColor(l.color), fields: (l.fields || []).map(String)};
       })}));
     if (!list.length) throw 0;
-    state.projects.push(...list); state.current = list[0].id; save(); renderAll(); toast("♻️ تمت استعادة المشاريع");
+    state.projects.push(...list); switchProject(list[0].id); toast("♻️ تمت استعادة المشاريع");
   } catch { toast("⚠️ ملف النسخة غير صالح"); }
 };
 
 /* ========== المشاريع ========== */
-function switchProject(id) {
+async function switchProject(id) {
   state.current = id; stopRoute(); measure.id = null; measure.pts = []; measure.closed = false;
-  save(); drawMeasure(); renderAll(); if (proj().points.length || proj().shapes.length) fitAll();
+  draft = {layerId: null, pts: [], editing: null}; if (mode) setMode(null);
+  await loadLayers();
+  save(); drawMeasure(); drawDraft(); renderAll(); renderLayers();
+  if (proj().points.length || proj().shapes.length || layerCoords().length) fitAll();
 }
 $("projSel").onchange = e => switchProject(e.target.value);
 $("btnNewProj").onclick = async () => {
@@ -969,6 +1056,7 @@ $("renProj").onclick = async () => {
 };
 $("delProj").onclick = async () => {
   if (!(await confirmBox(`حذف المشروع "${proj().name}" بكل محتوياته؟`))) return;
+  layersOf().forEach(l => { LD.delete(l.id); dbDel("layer:" + l.id); });
   state.projects = state.projects.filter(p => p.id !== state.current);
   if (!state.projects.length) state.projects.push(newProject("مشروعي الأول"));
   switchProject(state.projects[0].id);
@@ -1340,7 +1428,8 @@ function toGeoJSON(p) {
   const f = (type, coordinates, properties) => ({type: "Feature", geometry: {type, coordinates}, properties});
   return {type: "FeatureCollection", features: [
     ...p.points.map(q => f("Point", q.alt != null ? [q.lng, q.lat, +q.alt] : xyOf(q), pointProps(q))),
-    ...p.shapes.map(s => s.type === "area" ? f("Polygon", [orient(closeRing(s.coords).map(xyOf), true)], shapeProps(s)) : f("LineString", s.coords.map(xyOf), shapeProps(s)))]};
+    ...p.shapes.map(s => s.type === "area" ? f("Polygon", [orient(closeRing(s.coords).map(xyOf), true)], shapeProps(s)) : f("LineString", s.coords.map(xyOf), shapeProps(s))),
+    ...layersOf(p).flatMap(layerGeoJSON)]};
 }
 $("expGeo").onclick = () => saveFile(new Blob([JSON.stringify(toGeoJSON(proj()))], {type: "application/geo+json"}), `${fileSafe(proj().name)}.geojson`);
 $("expKmz").onclick = async () => {
@@ -1374,11 +1463,12 @@ function dbfFile(fields, records) {
 }
 /* ملفا الهندسة SHP و SHX. الأنواع: 1 نقطة، 3 خط، 5 مضلع */
 function shpFiles(type, geoms) {
-  const sizes = geoms.map(g => type === 1 ? 20 : 48 + 16 * g.length);
+  const sizes = geoms.map(g => type === 1 ? 20 : 44 + 4 * g.length + 16 * g.flat().length);
   const shp = new DataView(new ArrayBuffer(100 + sizes.reduce((a, b) => a + b + 8, 0))), shx = new DataView(new ArrayBuffer(100 + 8 * geoms.length));
   const all = type === 1 ? geoms : geoms.flat();
+  const flatAll = type === 1 ? all : all.flat();
   const box = pts => pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
-  const total = box(all);
+  const total = box(flatAll);
   for (const d of [shp, shx]) { d.setInt32(0, 9994); d.setInt32(24, d.byteLength / 2); d.setInt32(28, 1000, true); d.setInt32(32, type, true); total.forEach((n, i) => d.setFloat64(36 + 8 * i, n, true)); }
   let o = 100;
   geoms.forEach((g, i) => {
@@ -1389,9 +1479,11 @@ function shpFiles(type, geoms) {
     const put = n => { shp.setFloat64(q, n, true); q += 8; };
     if (type === 1) { put(g[0]); put(g[1]); }
     else {
-      box(g).forEach(put);
-      shp.setInt32(q, 1, true); shp.setInt32(q + 4, g.length, true); shp.setInt32(q + 8, 0, true); q += 12;
-      g.forEach(([x, y]) => { put(x); put(y); });
+      const pts = g.flat();
+      box(pts).forEach(put);
+      shp.setInt32(q, g.length, true); shp.setInt32(q + 4, pts.length, true); q += 8;
+      g.reduce((start, part) => { shp.setInt32(q, start, true); q += 4; return start + part.length; }, 0);
+      pts.forEach(([x, y]) => { put(x); put(y); });
     }
     o += sizes[i];
   });
@@ -1399,8 +1491,7 @@ function shpFiles(type, geoms) {
 }
 const WGS_WKT = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
 const utmWkt = (z, south) => `PROJCS["WGS_1984_UTM_Zone_${z}${south ? "S" : "N"}",${WGS_WKT},PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",${south ? "10000000.0" : "0.0"}],PARAMETER["Central_Meridian",${z * 6 - 183}.0],PARAMETER["Scale_Factor",0.9996],PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]`;
-async function buildShapefile(p, useUTM) {
-  const first = p.points[0] || p.shapes[0]?.coords[0];
+async function buildShapefile(p, layers, first, useUTM) {
   let project = xyOf, wkt = WGS_WKT;
   if (useUTM) {
     const u = toUTM(first.lat, first.lng), south = u.hemi === "S";
@@ -1409,7 +1500,7 @@ async function buildShapefile(p, useUTM) {
   const zip = new JSZip();
   const layer = (name, type, items, geom, fields, record) => {
     if (!items.length) return;
-    const {shp, shx} = shpFiles(type, items.map(geom));
+    const {shp, shx} = shpFiles(type, items.map(i => type === 1 ? geom(i) : [geom(i)]));
     zip.file(name + ".shp", shp); zip.file(name + ".shx", shx); zip.file(name + ".dbf", dbfFile(fields, items.map(record)));
     zip.file(name + ".prj", wkt); zip.file(name + ".cpg", "UTF-8");
   };
@@ -1422,20 +1513,14 @@ async function buildShapefile(p, useUTM) {
   layer("lines", 3, p.shapes.filter(s => s.type !== "area"), s => s.coords.map(project), fields, record);
   /* الحلقة الخارجية للمضلع في Shapefile باتجاه عقارب الساعة */
   layer("polygons", 5, p.shapes.filter(s => s.type === "area"), s => orient(closeRing(s.coords).map(project), false), fields, record);
+  const names = new Set(["points", "lines", "polygons"]);
+  layers.forEach(l => { let base = fileSafe(l.name).trim() || "layer"; for (let i = 2; names.has(base.toLowerCase()); i++) base = `${fileSafe(l.name)}_${i}`; names.add(base.toLowerCase()); addLayerToZip(zip, l, base, project, wkt); });
   return zip.generateAsync({type: "blob", compression: "DEFLATE"});
 }
-$("expShp").onclick = async () => {
-  const p = proj();
-  if (!window.JSZip) return toast("مكتبة الضغط لم تحمل");
-  if (!p.points.length && !p.shapes.length) return toast("المشروع فارغ");
-  const r = await dialog("تصدير Shapefile", [{name: "crs", label: "نظام الإحداثيات", type: "select", value: "wgs", options: [["wgs", "WGS84 جغرافي (EPSG:4326)"], ...(window.proj4 ? [["utm", "UTM متري (نطاق أول عنصر)"]] : [])]}],
-    [{id: "ok", text: "تصدير", cls: "pri"}, {id: null, text: "إلغاء"}]);
-  if (r) saveFile(await buildShapefile(p, r.crs === "utm"), `${fileSafe(p.name)}_shp.zip`);
-};
-
+$("expShp").onclick = () => exportShp(layersOf(), proj().name, true);
 
 /* ========== تدوير الخريطة بإصبعين ========== */
-const APP_VERSION = "1.2";
+const APP_VERSION = "1.3";
 $("ver").textContent = "الإصدار " + APP_VERSION;
 const canRotate = typeof map.setBearing === "function";
 const northIcon = () => $("btnNorth").firstElementChild.style.cssText = `display:inline-block;transform:rotate(${canRotate ? map.getBearing() : 0}deg)`;
@@ -1451,6 +1536,410 @@ function rotationUI() {
 }
 $("rotLock").onclick = () => { state.settings.rotate = state.settings.rotate === false; save(); rotationUI(); };
 
+/* ========== طبقات الرسم و Shapefile (أسلوب ArcMap) ========== */
+const LD = new Map(); /* معالم كل طبقة، تحفظ منفصلة عن حالة التطبيق */
+const GEOM = {point: "نقاط", line: "خطوط", polygon: "مضلعات"};
+const PALETTE = ["#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777"];
+const shpPane = map.createPane("shp", map.getPane("overlayPane").parentElement);
+shpPane.style.zIndex = 350;
+const shpRenderer = L.canvas({pane: "shp", padding: .5, tolerance: 8});
+const gLayers = L.layerGroup().addTo(map), gDraft = L.layerGroup().addTo(map);
+let draft = {layerId: null, pts: [], editing: null}, snapOn = true;
+
+const layersOf = (p = proj()) => (p.layers ||= []);
+const feats = l => LD.get(l.id) || [];
+const activeDraw = () => layersOf().find(l => l.id === draft.layerId);
+const saveLayer = l => dbSet("layer:" + l.id, feats(l));
+async function loadLayers(p = proj()) {
+  for (const l of layersOf(p)) if (!LD.has(l.id)) LD.set(l.id, (await dbGet("layer:" + l.id)) || []);
+}
+function flatCoords(l, f) { return l.geom === "point" ? [f.g] : l.geom === "line" ? f.g.flat() : f.g.flat(2); }
+const layerCoords = (p = proj()) => layersOf(p).filter(l => l.visible).flatMap(l => feats(l).flatMap(f => flatCoords(l, f)));
+function boundsOf(coords) { const b = L.latLngBounds([]); coords.forEach(c => b.extend(c)); return b; }
+function featureMetrics(l, f) {
+  if (l.geom === "line") return {length: f.g.reduce((s, part) => s + pathLength(part), 0)};
+  if (l.geom !== "polygon") return {};
+  let area = 0, length = 0;
+  f.g.forEach(poly => poly.forEach((ring, i) => { area += (i ? -1 : 1) * polyArea(ring); length += pathLength(ring, true); }));
+  return {area, length};
+}
+const featureName = (f, i) => String(f.props.NAME ?? f.props.Name ?? f.props.name ?? f.props["الاسم"] ?? Object.values(f.props)[0] ?? "") || "معلم " + (i + 1);
+
+function newLayer(name, geom, fields = []) {
+  const l = {id: uid(), name, geom, color: PALETTE[layersOf().length % PALETTE.length], visible: true, fill: true, labels: true, fields};
+  layersOf().push(l); LD.set(l.id, []); save();
+  return l;
+}
+
+/* ---------- العرض فوق الخريطة ---------- */
+function renderLayers() {
+  gLayers.clearLayers();
+  layersOf().filter(l => l.visible).forEach(l => {
+    const list = feats(l), labels = l.labels && list.length <= 150;
+    list.forEach((f, i) => {
+      if (f.id === draft.editing) return;
+      const style = {pane: "shp", renderer: shpRenderer, color: l.color, weight: 3, fillColor: l.color, fillOpacity: l.geom === "point" ? .9 : l.fill ? .15 : 0, fill: l.geom !== "line"};
+      const layer = l.geom === "point" ? L.circleMarker(f.g, {...style, radius: 7, color: "#fff", weight: 2})
+        : l.geom === "line" ? L.polyline(f.g, style) : L.polygon(f.g, style);
+      if (labels) layer.bindTooltip(esc(featureName(f, i)), {permanent: true, direction: "center", className: "lbl"});
+      layer.on("click", e => { if (mode) return; L.DomEvent.stopPropagation(e); editFeature(l, f); });
+      layer.addTo(gLayers);
+    });
+  });
+  renderLayerList();
+}
+function renderLayerList() {
+  const list = layersOf();
+  $("layerList").innerHTML = list.map(l => `<div class="item ${l.id === draft.layerId ? "sel" : ""}" data-id="${l.id}"><input type="checkbox" ${l.visible ? "checked" : ""} aria-label="إظهار"><i style="background:${safeColor(l.color)}"></i><div><b>${esc(l.name)}</b><small>${GEOM[l.geom]} — ${feats(l).length} معلم</small></div><button data-draw title="رسم">✏️</button><button data-opt title="خيارات">⚙️</button></div>`).join("")
+    || '<p class="mut" style="padding:12px;text-align:center">لا توجد طبقات. أنشئ طبقة أو حمّل Shapefile.</p>';
+  renderVertices();
+}
+function renderVertices() {
+  const l = activeDraw();
+  $("vertices").innerHTML = !l || !draft.pts.length ? "" : `<table><tr><th>#</th><th>خط العرض</th><th>خط الطول</th><th>UTM</th></tr>${draft.pts.map((c, i) => { const u = toUTM(c.lat, c.lng); return `<tr><td>${i + 1}</td><td>${c.lat.toFixed(7)}</td><td>${c.lng.toFixed(7)}</td><td>${u ? `${u.e.toFixed(1)} / ${u.n.toFixed(1)}` : ""}</td></tr>`; }).join("")}</table>`;
+}
+
+/* ---------- أداة الرسم ---------- */
+function startDraw(l) {
+  if (draft.layerId !== l.id) draft = {layerId: l.id, pts: [], editing: null};
+  l.visible = true; save(); openSheet(null); setMode("draw"); renderLayers(); drawDraft();
+}
+/* الالتقاط (Snapping) على رؤوس المعالم والنقاط القريبة */
+function snap(ll) {
+  if (!snapOn) return ll;
+  const at = map.latLngToContainerPoint(ll), view = map.getBounds().pad(.2);
+  let best = null, bd = 14;
+  const test = c => { if (!view.contains(c)) return; const d = map.latLngToContainerPoint(c).distanceTo(at); if (d < bd) { bd = d; best = c; } };
+  layersOf().filter(l => l.visible).forEach(l => feats(l).forEach(f => { if (f.id !== draft.editing) flatCoords(l, f).forEach(test); }));
+  proj().points.forEach(test);
+  return best ? {lat: best.lat, lng: best.lng} : ll;
+}
+function addDraft(ll, exact) {
+  const l = activeDraw(); if (!l) return setMode(null);
+  const c = exact ? ll : snap(ll), pt = {lat: c.lat, lng: c.lng};
+  if (l.geom === "point") { draft.pts = [pt]; drawDraft(); return finishDraft(); }
+  const first = draft.pts[0];
+  if (l.geom === "polygon" && draft.pts.length >= 3 && map.latLngToContainerPoint(pt).distanceTo(map.latLngToContainerPoint(first)) < 18) return finishDraft();
+  draft.pts.push(pt); drawDraft();
+}
+function drawDraft() {
+  gDraft.clearLayers();
+  const l = activeDraw();
+  if (l && draft.pts.length) {
+    const closed = l.geom === "polygon" && draft.pts.length > 2;
+    (closed ? L.polygon : L.polyline)(draft.pts, {color: l.color, weight: 3, dashArray: "6 6", fillOpacity: .2, interactive: false}).addTo(gDraft);
+    draft.pts.forEach((c, i) => {
+      const m = L.marker(c, {draggable: true, autoPan: false, icon: L.divIcon({className: "", html: `<div class="vtx">${i + 1}</div>`, iconSize: [22, 22]})}).addTo(gDraft);
+      m.on("dragend", () => { const q = snap(m.getLatLng()); draft.pts[i] = {lat: q.lat, lng: q.lng}; setTimeout(drawDraft); });
+      m.on("click", () => { if (i === 0 && closed) finishDraft(); });
+    });
+  }
+  state.draft = {pid: state.current, ...draft}; save();
+  renderVertices(); refreshBar();
+}
+async function finishDraft() {
+  const l = activeDraw(); if (!l) return;
+  const need = {point: 1, line: 2, polygon: 3}[l.geom];
+  if (draft.pts.length < need) return toast(`تحتاج ${need} نقاط على الأقل`);
+  if (l.geom === "polygon" && selfIntersects(draft.pts) && !(await confirmBox("أضلاع المضلع متقاطعة. حفظه كما هو؟"))) return;
+  const old = feats(l).find(f => f.id === draft.editing);
+  const pts = draft.pts.slice();
+  const g = l.geom === "point" ? pts[0] : l.geom === "line" ? [pts] : [[pts]];
+  const props = await askProps(l, old?.props || {NAME: `${l.name} ${feats(l).length + 1}`}, old ? "حفظ التعديل" : "معلم جديد", {l, g});
+  if (!props) { if (l.geom === "point" && !old) { draft.pts = []; drawDraft(); } return; }
+  if (old) Object.assign(old, {g, props}); else feats(l).push({id: uid(), g, props});
+  draft.pts = []; draft.editing = null;
+  saveLayer(l); drawDraft(); renderLayers(); toast("✅ حفظ المعلم في الطبقة");
+}
+function metricsText(l, g) {
+  if (l.geom === "point") { const u = toUTM(g.lat, g.lng); return `${g.lat.toFixed(7)}, ${g.lng.toFixed(7)}${u ? ` | UTM ${u.zone}${u.hemi} E ${u.e.toFixed(2)} N ${u.n.toFixed(2)}` : ""}`; }
+  const m = featureMetrics(l, {g});
+  return (m.area != null ? `المساحة ${fmtArea(m.area)} (${(m.area / 2500).toFixed(3)} دونم) | المحيط ` : "الطول ") + fmtLen(m.length);
+}
+async function askProps(l, props, title, geo, extra = []) {
+  const keys = [...new Set(["NAME", ...l.fields, ...Object.keys(props)])];
+  const r = await dialog(title, [{type: "html", html: `<div class="live">${esc(metricsText(geo.l, geo.g))}</div>`},
+    ...keys.map((k, i) => ({name: "f" + i, label: k === "NAME" ? "الاسم" : k, value: props[k] ?? ""}))],
+    [{id: "ok", text: "💾 حفظ", cls: "pri"}, ...extra, {id: null, text: "إلغاء"}]);
+  if (!r) return null;
+  const out = {};
+  keys.forEach((k, i) => { const v = r["f" + i]; out[k] = typeof props[k] === "number" && parseNum(v) !== null ? parseNum(v) : v; });
+  Object.defineProperty(out, "_action", {value: r.action});
+  return out;
+}
+async function editFeature(l, f) {
+  const single = l.geom === "point" || (f.g.length === 1 && (l.geom === "line" || f.g[0].length === 1));
+  const props = await askProps(l, f.props, `${l.name} — معلم`, {l, g: f.g},
+    [{id: "coords", text: "📋 الإحداثيات"}, ...(single ? [{id: "verts", text: "✏️ تعديل الرؤوس"}] : []), {id: "del", text: "🗑️ حذف", cls: "bad"}]);
+  if (!props) return;
+  if (props._action === "del") {
+    if (!(await confirmBox("حذف هذا المعلم؟"))) return;
+    LD.set(l.id, feats(l).filter(x => x !== f)); saveLayer(l); return renderLayers();
+  }
+  f.props = props; saveLayer(l); renderLayers();
+  if (props._action === "coords") return showCoords(l, f);
+  if (props._action === "verts") {
+    const pts = l.geom === "point" ? [f.g] : l.geom === "line" ? f.g[0] : f.g[0][0];
+    draft = {layerId: l.id, pts: pts.map(c => ({...c})), editing: f.id};
+    openSheet(null); setMode("draw"); renderLayers(); drawDraft();
+  }
+}
+async function showCoords(l, f) {
+  const rows = flatCoords(l, f).map((c, i) => { const u = toUTM(c.lat, c.lng); return [i + 1, c.lat.toFixed(7), c.lng.toFixed(7), u ? u.e.toFixed(2) : "", u ? u.n.toFixed(2) : "", u ? u.zone + u.hemi : ""]; });
+  const text = ["#,lat,lng,easting,northing,zone", ...rows.map(r => r.join(","))].join("\n");
+  const r = await dialog(`الإحداثيات (${rows.length})`, [{type: "html", html: `<table><tr><th>#</th><th>العرض</th><th>الطول</th></tr>${rows.slice(0, 200).map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table>`}],
+    [{id: "copy", text: "📋 نسخ", cls: "pri"}, {id: "csv", text: "⬇️ ملف CSV"}, {id: null, text: "إغلاق"}]);
+  if (r?.action === "copy") navigator.clipboard?.writeText(text).then(() => toast("📋 تم النسخ"), () => toast("تعذر النسخ، استخدم ملف CSV"));
+  if (r?.action === "csv") saveFile(new Blob(["﻿" + text], {type: "text/csv"}), `${fileSafe(l.name)}_coords.csv`);
+}
+
+/* ---------- قسم الرسم ---------- */
+$("newLayerBtn").onclick = async () => {
+  const r = await dialog("طبقة جديدة", [{name: "name", label: "اسم الطبقة", value: "طبقة " + (layersOf().length + 1)},
+    {name: "geom", label: "نوع الطبقة", type: "select", value: "polygon", options: [["polygon", "⬛ مضلعات (حدود ومساحات)"], ["line", "〰️ خطوط"], ["point", "📍 نقاط"]]},
+    {name: "fields", label: "حقول الجدول (افصل بفاصلة)", value: "الوصف"}], [{id: "ok", text: "إنشاء وبدء الرسم", cls: "pri"}, {id: null, text: "إلغاء"}]);
+  if (!r) return;
+  startDraw(newLayer(r.name.trim() || "طبقة", r.geom, r.fields.split(/[,،]/).map(x => x.trim()).filter(x => x && x !== "NAME")));
+};
+$("layerList").onclick = e => {
+  const item = e.target.closest(".item"); if (!item) return;
+  const l = layersOf().find(x => x.id === item.dataset.id);
+  if (e.target.matches("input")) { l.visible = e.target.checked; save(); return renderLayers(); }
+  if (e.target.closest("[data-draw]")) return startDraw(l);
+  if (e.target.closest("[data-opt]")) return layerOptions(l);
+  const c = feats(l).flatMap(f => flatCoords(l, f));
+  if (!c.length) return toast("الطبقة فارغة");
+  openSheet(null); follow = false; map.fitBounds(boundsOf(c), {padding: [60, 90], maxZoom: 18, animate: false});
+};
+async function layerOptions(l) {
+  const yesNo = (name, label, v) => ({name, label, type: "select", value: v ? "1" : "0", options: [["1", "نعم"], ["0", "لا"]]});
+  const r = await dialog("خيارات الطبقة", [{name: "name", label: "الاسم", value: l.name}, {name: "color", label: "اللون", type: "color", value: safeColor(l.color)},
+    yesNo("fill", "تعبئة المضلعات (لا = حدود فقط)", l.fill), yesNo("labels", "إظهار الأسماء", l.labels)],
+    [{id: "ok", text: "💾 حفظ", cls: "pri"}, {id: "table", text: "📋 جدول المعالم"}, {id: "shp", text: "🗂️ تصدير Shapefile"}, {id: "geo", text: "🌐 GeoJSON"}, {id: "del", text: "🗑️ حذف الطبقة", cls: "bad"}, {id: null, text: "إغلاق"}]);
+  if (!r) return;
+  if (r.action === "del") {
+    if (!(await confirmBox(`حذف الطبقة "${l.name}" بكل معالمها؟`))) return;
+    if (draft.layerId === l.id) { draft = {layerId: null, pts: [], editing: null}; if (mode === "draw") setMode(null); drawDraft(); }
+    proj().layers = layersOf().filter(x => x !== l); LD.delete(l.id); dbDel("layer:" + l.id); save(); return renderLayers();
+  }
+  Object.assign(l, {name: r.name.trim() || l.name, color: r.color, fill: r.fill === "1", labels: r.labels === "1"});
+  save(); renderLayers(); drawDraft();
+  if (r.action === "shp") exportShp([l], l.name);
+  if (r.action === "geo") saveFile(new Blob([JSON.stringify({type: "FeatureCollection", features: layerGeoJSON(l)})], {type: "application/geo+json"}), `${fileSafe(l.name)}.geojson`);
+  if (r.action === "table") {
+    const list = feats(l); if (!list.length) return toast("الطبقة فارغة");
+    const t = await dialog("جدول المعالم", [{name: "i", label: "اختر معلماً", type: "select", value: 0, options: list.slice(0, 1000).map((f, i) => [i, `${i + 1}. ${featureName(f, i)}`])}],
+      [{id: "go", text: "انتقال", cls: "pri"}, {id: "edit", text: "تعديل"}, {id: null, text: "إغلاق"}]);
+    if (!t) return;
+    const f = list[+t.i];
+    openSheet(null); map.fitBounds(boundsOf(flatCoords(l, f)), {padding: [60, 90], maxZoom: 18, animate: false});
+    if (t.action === "edit") editFeature(l, f);
+  }
+}
+$("drawHere").onclick = async () => { if (!activeDraw()) return toast("اختر طبقة بزر ✏️"); const ll = await capture(); if (ll) { setMode("draw"); addDraft(ll, true); map.panTo(ll); } };
+$("drawCenter").onclick = () => { if (!activeDraw()) return toast("اختر طبقة بزر ✏️"); setMode("draw"); addDraft(map.getCenter().wrap()); };
+$("drawCoord").onclick = async () => {
+  if (!activeDraw()) return toast("اختر طبقة بزر ✏️");
+  const r = await dialog("رأس بإحداثيات", [{name: "c", label: "خط العرض، خط الطول", value: ""}]);
+  const c = r && parseCoords(r.c); if (!r) return; if (!c) return toast("إحداثيات غير صحيحة");
+  setMode("draw"); map.panTo(c); addDraft(c, true);
+};
+$("drawUndo").onclick = () => { draft.pts.pop(); drawDraft(); };
+$("drawFinish").onclick = () => activeDraw() ? finishDraft() : toast("اختر طبقة بزر ✏️");
+$("drawCancel").onclick = () => { draft.pts = []; draft.editing = null; drawDraft(); renderLayers(); };
+const snapLabel = () => { $("snapBtn").textContent = `🧲 الالتقاط: ${snapOn ? "مفعل" : "متوقف"}`; };
+$("snapBtn").onclick = () => { snapOn = !snapOn; snapLabel(); };
+
+/* ---------- قراءة Shapefile ---------- */
+function parseShp(buf) {
+  const v = new DataView(buf);
+  if (buf.byteLength < 100 || v.getInt32(0) !== 9994) throw new Error("ملف SHP غير صالح");
+  const records = [];
+  for (let o = 100; o + 12 <= buf.byteLength;) {
+    const len = v.getInt32(o + 4) * 2, s = o + 8; o = s + len;
+    if (len < 4 || o > buf.byteLength) break;
+    const type = v.getInt32(s, true), base = type % 10, xy = q => [v.getFloat64(q, true), v.getFloat64(q + 8, true)];
+    if (type === 0) records.push(null);
+    else if (base === 1) records.push({geom: "point", parts: [[xy(s + 4)]]});
+    else if (type === 8 || type === 18 || type === 28) records.push({geom: "point", parts: [Array.from({length: v.getInt32(s + 36, true)}, (_, i) => xy(s + 40 + 16 * i))]});
+    else if (base === 3 || base === 5) {
+      const np = v.getInt32(s + 36, true), n = v.getInt32(s + 40, true), start = s + 44 + 4 * np;
+      const idx = Array.from({length: np}, (_, i) => v.getInt32(s + 44 + 4 * i, true)).concat(n);
+      records.push({geom: base === 3 ? "line" : "polygon", parts: idx.slice(0, -1).map((a, i) => Array.from({length: idx[i + 1] - a}, (_, k) => xy(start + 16 * (a + k))))});
+    } else throw new Error("نوع هندسة غير مدعوم في SHP");
+  }
+  return records;
+}
+function textDecoder(cpg, bytes) {
+  const c = String(cpg || "").trim().toLowerCase();
+  if (/1256/.test(c)) return new TextDecoder("windows-1256");
+  if (/utf-?8|65001/.test(c)) return new TextDecoder("utf-8");
+  try { new TextDecoder("utf-8", {fatal: true}).decode(bytes); return new TextDecoder("utf-8"); } catch { return new TextDecoder("windows-1256"); }
+}
+function parseDbf(buf, cpg) {
+  const b = new Uint8Array(buf), v = new DataView(buf), count = v.getUint32(4, true), head = v.getUint16(8, true), size = v.getUint16(10, true);
+  const dec = textDecoder(cpg, b.subarray(head)), fields = [];
+  for (let o = 32; o + 32 <= head && b[o] !== 13; o += 32) {
+    let end = o; while (end < o + 11 && b[end]) end++;
+    fields.push({name: dec.decode(b.subarray(o, end)), type: String.fromCharCode(b[o + 11]), len: b[o + 16]});
+  }
+  const rows = [];
+  for (let r = 0; r < count && head + (r + 1) * size <= b.length; r++) {
+    let o = head + r * size + 1; const row = {};
+    fields.forEach(f => {
+      const t = dec.decode(b.subarray(o, o + f.len)).replace(/\0/g, "").trim(); o += f.len;
+      row[f.name] = (f.type === "N" || f.type === "F") && t !== "" && Number.isFinite(+t) && String(+t).length >= t.replace(/\.?0+$/, "").length ? +t : t;
+    });
+    rows.push(row);
+  }
+  return rows;
+}
+const ringArea = r => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + (a.lng - r[0].lng) * (b.lat - r[0].lat) - (b.lng - r[0].lng) * (a.lat - r[0].lat); }, 0) / 2;
+function inRing(p, r) {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+    if ((r[i].lat > p.lat) !== (r[j].lat > p.lat) && p.lng < (r[j].lng - r[i].lng) * (p.lat - r[i].lat) / (r[j].lat - r[i].lat) + r[i].lng) inside = !inside;
+  return inside;
+}
+/* تجميع الحلقات: الخارجية باتجاه عقارب الساعة والفتحات عكسه */
+function groupRings(rings) {
+  const clean = rings.map(r => { const a = r.slice(), f = a[0], z = a.at(-1); if (a.length > 3 && f.lat === z.lat && f.lng === z.lng) a.pop(); return a; }).filter(r => r.length > 2);
+  const polys = clean.filter(r => ringArea(r) < 0).map(r => [r]);
+  clean.filter(r => ringArea(r) >= 0).forEach(h => { const host = polys.find(p => inRing(h[0], p[0])); host ? host.push(h) : polys.push([h]); });
+  return polys;
+}
+async function projector(prj, sample) {
+  const geographic = Math.abs(sample[0]) <= 180 && Math.abs(sample[1]) <= 90;
+  if (prj?.trim()) {
+    if (!window.proj4) throw new Error("مكتبة الإسقاط لم تحمل");
+    if (!/WGS[_ ]?(19)?84|ITRF|TOWGS84/i.test(prj) && !(await confirmBox("نظام إحداثيات الملف ليس WGS84 ولا يحوي معاملات تحويل، فقد تنزاح الحدود مئات الأمتار. المتابعة؟"))) return null;
+    const t = proj4(prj.trim(), "WGS84");
+    return c => t.forward([c[0], c[1]]);
+  }
+  if (geographic) return c => c;
+  const r = await dialog("الملف بلا PRJ — اختر نطاق UTM", [{name: "z", label: "النطاق (العراق 37-39)", type: "number", value: 38}], [{id: "ok", text: "متابعة", cls: "pri"}, {id: null, text: "إلغاء"}]);
+  if (!r) return null;
+  return c => { const x = fromUTM(c[0], c[1], +r.z, false); return x ? [x.lng, x.lat] : [NaN, NaN]; };
+}
+async function layerFromShape(name, files) {
+  const records = parseShp(files.shp);
+  const rows = files.dbf ? parseDbf(files.dbf, files.cpg) : [];
+  const first = records.find(r => r?.parts[0]?.length);
+  if (!first) throw new Error(`الملف ${name} فارغ`);
+  const tr = await projector(files.prj, first.parts[0][0]); if (!tr) return null;
+  let skipped = 0;
+  const conv = c => { const [lng, lat] = tr(c); if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) throw 0; return {lat, lng}; };
+  const features = [];
+  records.forEach((rec, i) => {
+    if (!rec || rec.geom !== first.geom) return;
+    try {
+      const parts = rec.parts.map(p => p.map(conv)), props = rows[i] || {};
+      if (rec.geom === "point") parts[0].forEach(g => features.push({id: uid() + features.length, g, props: {...props}}));
+      else if (rec.geom === "line") features.push({id: uid() + features.length, g: parts.filter(p => p.length > 1), props});
+      else features.push({id: uid() + features.length, g: groupRings(parts), props});
+    } catch { skipped++; }
+  });
+  if (!features.length) throw new Error("إحداثيات الملف خارج المدى، تحقق من ملف PRJ");
+  return {name, geom: first.geom, features, skipped};
+}
+function layersFromGeoJSON(name, data) {
+  const list = data.type === "FeatureCollection" ? data.features : [data.type === "Feature" ? data : {geometry: data, properties: {}}];
+  const out = {}, ll = c => { if (!(Math.abs(c[1]) <= 90 && Math.abs(c[0]) <= 180)) throw new Error("GeoJSON يجب أن يكون بإحداثيات WGS84"); return {lat: c[1], lng: c[0]}; };
+  const ring = r => { const a = r.map(ll); if (a.length > 3) a.pop(); return a; };
+  list.forEach(f => {
+    const g = f?.geometry; if (!g) return;
+    const add = (geom, shape) => (out[geom] ||= []).push({id: uid() + Math.random().toString(36).slice(2, 6), g: shape, props: {...f.properties}});
+    if (g.type === "Point") add("point", ll(g.coordinates));
+    if (g.type === "MultiPoint") g.coordinates.forEach(c => add("point", ll(c)));
+    if (g.type === "LineString") add("line", [g.coordinates.map(ll)]);
+    if (g.type === "MultiLineString") add("line", g.coordinates.map(p => p.map(ll)));
+    if (g.type === "Polygon") add("polygon", [g.coordinates.map(ring)]);
+    if (g.type === "MultiPolygon") add("polygon", g.coordinates.map(p => p.map(ring)));
+  });
+  return Object.entries(out).map(([geom, features]) => ({name: Object.keys(out).length > 1 ? `${name} ${GEOM[geom]}` : name, geom, features, skipped: 0}));
+}
+async function readSpatial(files) {
+  const groups = new Map(), result = [];
+  const put = async (path, getBuf, getText) => {
+    const m = path.match(/^(.*)\.(shp|dbf|prj|cpg)$/i); if (!m) return;
+    const key = m[1].toLowerCase(), ext = m[2].toLowerCase(), g = groups.get(key) || {name: m[1].split("/").pop()};
+    g[ext] = ext === "shp" || ext === "dbf" ? await getBuf() : await getText(); groups.set(key, g);
+  };
+  for (const file of files) {
+    if (/\.zip$/i.test(file.name)) {
+      if (!window.JSZip) throw new Error("مكتبة الضغط لم تحمل");
+      const zip = await JSZip.loadAsync(file);
+      for (const f of Object.values(zip.files)) if (!f.dir && !f.name.startsWith("__MACOSX")) {
+        if (/\.(geo)?json$/i.test(f.name)) result.push(...layersFromGeoJSON(f.name.replace(/^.*\/|\.\w+$/g, ""), JSON.parse(await f.async("string"))));
+        else await put(f.name, () => f.async("arraybuffer"), () => f.async("string"));
+      }
+    } else if (/\.(geo)?json$/i.test(file.name)) result.push(...layersFromGeoJSON(file.name.replace(/\.\w+$/, ""), JSON.parse(await file.text())));
+    else await put(file.name, () => file.arrayBuffer(), () => file.text());
+  }
+  for (const g of groups.values()) if (g.shp) { const l = await layerFromShape(g.name, g); if (l) result.push(l); }
+  if (!result.length && ![...groups.values()].some(g => g.shp)) throw new Error("اختر ملف ZIP يحوي الشيب فايل، أو اختر ملفات shp و dbf و prj معاً");
+  return result;
+}
+document.querySelectorAll("[data-import-shp]").forEach(b => b.onclick = () => $("fileShp").click());
+$("fileShp").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  try {
+    toast("⏳ جاري قراءة الملف…");
+    const found = await readSpatial(files); if (!found.length) return;
+    found.forEach(x => { const l = newLayer(x.name, x.geom, Object.keys(x.features[0].props).filter(k => k !== "NAME")); LD.set(l.id, x.features); saveLayer(l); });
+    renderLayers(); openSheet(null);
+    const c = layerCoords(); if (c.length) { follow = false; map.fitBounds(boundsOf(c.length ? found.flatMap(x => x.features.flatMap(f => flatCoords(x, f))) : c), {padding: [60, 90], maxZoom: 18, animate: false}); }
+    const skipped = found.reduce((s, x) => s + x.skipped, 0);
+    toast(`✅ أضيفت ${found.length} طبقة${skipped ? ` — رُفض ${skipped} معلم` : ""}`, 3500);
+  } catch (err) { toast("⚠️ " + (err.message || "تعذرت قراءة الملف"), 5000); }
+};
+
+/* ---------- تصدير الطبقات ---------- */
+function layerGeoJSON(l) {
+  return feats(l).map(f => {
+    const ring = (r, ccw) => orient(closeRing(r).map(xyOf), ccw);
+    const geometry = l.geom === "point" ? {type: "Point", coordinates: xyOf(f.g)}
+      : l.geom === "line" ? {type: "MultiLineString", coordinates: f.g.map(p => p.map(xyOf))}
+      : {type: "MultiPolygon", coordinates: f.g.map(poly => poly.map((r, i) => ring(r, i === 0)))};
+    return {type: "Feature", geometry, properties: {...f.props, layer: l.name}};
+  });
+}
+function addLayerToZip(zip, l, base, project, wkt) {
+  const list = feats(l); if (!list.length) return;
+  const type = {point: 1, line: 3, polygon: 5}[l.geom];
+  const geoms = list.map(f => l.geom === "point" ? project(f.g) : l.geom === "line" ? f.g.map(p => p.map(project))
+    : f.g.flatMap(poly => poly.map((r, i) => orient(closeRing(r).map(project), i !== 0))));
+  const enc = new TextEncoder(), used = new Set();
+  const fieldName = k => {
+    const cut = (s, n) => { let o = ""; for (const ch of s) { if (enc.encode(o + ch).length > n) break; o += ch; } return o; };
+    const clean = String(k).replace(/\s+/g, "_"); let name = cut(clean, 10) || "FIELD";
+    for (let i = 1; used.has(name.toUpperCase()); i++) name = cut(clean, 8 - String(i).length + 1) + "_" + i;
+    used.add(name.toUpperCase()); return name;
+  };
+  const computed = l.geom === "line" ? ["LENGTH_M"] : l.geom === "polygon" ? ["LENGTH_M", "AREA_M2"] : [];
+  const keys = [...new Set(["NAME", ...l.fields, ...list.flatMap(f => Object.keys(f.props))])].filter(k => !computed.includes(k));
+  const fields = keys.map(k => {
+    const vals = list.map(f => f.props[k]).filter(x => x != null && x !== "");
+    if (vals.length && vals.every(x => typeof x === "number")) { const int = vals.every(Number.isInteger); return {name: fieldName(k), type: "N", len: int ? 18 : 24, dec: int ? 0 : 8}; }
+    return {name: fieldName(k), type: "C", len: Math.min(254, Math.max(1, ...vals.map(x => enc.encode(String(x)).length)))};
+  });
+  computed.forEach(k => fields.push({name: fieldName(k), type: "N", len: 18, dec: 2}));
+  const records = list.map(f => { const m = featureMetrics(l, f); return [...keys.map(k => f.props[k]), ...computed.map(k => k === "AREA_M2" ? m.area : m.length)]; });
+  const {shp, shx} = shpFiles(type, geoms);
+  zip.file(base + ".shp", shp); zip.file(base + ".shx", shx); zip.file(base + ".dbf", dbfFile(fields, records));
+  zip.file(base + ".prj", wkt); zip.file(base + ".cpg", "UTF-8");
+}
+async function exportShp(layers, name, includeProject) {
+  const p = proj();
+  const first = (includeProject && (p.points[0] || p.shapes[0]?.coords[0])) || layers.flatMap(l => feats(l).flatMap(f => flatCoords(l, f)))[0];
+  if (!window.JSZip) return toast("مكتبة الضغط لم تحمل");
+  if (!first) return toast("لا توجد معالم للتصدير");
+  const r = await dialog("تصدير Shapefile", [{name: "crs", label: "نظام الإحداثيات", type: "select", value: "wgs", options: [["wgs", "WGS84 جغرافي (EPSG:4326)"], ...(window.proj4 ? [["utm", "UTM متري (نطاق أول عنصر)"]] : [])]}],
+    [{id: "ok", text: "تصدير", cls: "pri"}, {id: null, text: "إلغاء"}]);
+  if (r) saveFile(await buildShapefile(includeProject ? p : {points: [], shapes: []}, layers, first, r.crs === "utm"), `${fileSafe(name)}_shp.zip`);
+}
+$("expLayers").onclick = () => exportShp(layersOf(), proj().name + "_layers");
+
 /* ========== التشغيل ========== */
 (async function init() {
   db = await openDB();
@@ -1460,10 +1949,15 @@ $("rotLock").onclick = () => { state.settings.rotate = state.settings.rotate ===
   /* خادم OSM يرفض الطلبات من file:// لعدم وجود Referer */
   if (!saved && location.protocol === "file:") state.settings.layer = 1;
   dragMode = state.settings.drag !== false; dragLabel();
+  /* استرجاع القياس والرسم غير المكتمل */
+  if (state.measure?.pid === state.current) { const {pid, ...m} = state.measure; measure = m; }
+  if (state.draft?.pid === state.current) { const {pid, ...d} = state.draft; draft = d; }
+  await loadLayers();
   setLayer(state.settings.layer); autoLabel(); renderAll(); drawMeasure();
   if (proj().points.length) fitAll();
   navigator.storage?.persist?.();
-  avgLabel(); trackUI(); drawTrack(); rotationUI();
+  avgLabel(); trackUI(); drawTrack(); rotationUI(); renderLayers(); drawDraft(); snapLabel();
+  if (!proj().points.length && layerCoords().length) fitAll();
   startGPS();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
