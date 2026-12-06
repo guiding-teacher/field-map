@@ -84,7 +84,7 @@ object ShapefileIO {
         val holes = ArrayList<LinearRing>()
         for (r in rings) if (Orientation.isCCW(r.coordinates)) holes.add(r) else shells.add(r)
         if (shells.isEmpty()) { shells.addAll(holes); holes.clear() }
-        val assigned = shells.map { ArrayList<LinearRing>() }
+        val assigned = shells.map { ArrayList<LinearRing>() }.toMutableList()
         for (h in holes) {
             val p = h.getCoordinateN(0)
             var idx = shells.indexOfFirst { it.envelopeInternal.contains(h.envelopeInternal) && PointLocation.isInRing(p, it.coordinates) }
