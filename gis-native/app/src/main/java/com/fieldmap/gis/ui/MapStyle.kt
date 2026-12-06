@@ -49,12 +49,35 @@ object MapStyle {
                 else -> addLayer("{\"id\":\"L_${l.table}_pt\",\"type\":\"circle\",\"source\":\"$s\",\"paint\":{\"circle-radius\":5.5,\"circle-color\":$c,\"circle-opacity\":$o,\"circle-stroke-color\":\"#ffffff\",\"circle-stroke-width\":1.5}}")
             }
         }
+        // تمييز المحدد أثناء التحرير
+        addSource("sel", "{\"type\":\"geojson\",\"data\":$EMPTY}")
+        addLayer("{\"id\":\"sel_fill\",\"type\":\"fill\",\"source\":\"sel\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],\"paint\":{\"fill-color\":\"#facc15\",\"fill-opacity\":0.3}}")
+        addLayer("{\"id\":\"sel_line\",\"type\":\"line\",\"source\":\"sel\",\"filter\":[\"in\",[\"geometry-type\"],[\"literal\",[\"LineString\",\"Polygon\"]]],\"paint\":{\"line-color\":\"#eab308\",\"line-width\":4}}")
+        addLayer("{\"id\":\"sel_pt\",\"type\":\"circle\",\"source\":\"sel\",\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{\"circle-radius\":[\"case\",[\"==\",[\"get\",\"sv\"],1],10,6],\"circle-color\":[\"case\",[\"==\",[\"get\",\"sv\"],1],\"#ef4444\",\"#ffffff\"],\"circle-stroke-color\":\"#eab308\",\"circle-stroke-width\":3}}")
         // طبقة القياس المؤقتة فوق الجميع
         addSource("measure", "{\"type\":\"geojson\",\"data\":$EMPTY}")
         addLayer("{\"id\":\"m_fill\",\"type\":\"fill\",\"source\":\"measure\",\"filter\":[\"==\",[\"geometry-type\"],\"Polygon\"],\"paint\":{\"fill-color\":\"#f97316\",\"fill-opacity\":0.25}}")
         addLayer("{\"id\":\"m_line\",\"type\":\"line\",\"source\":\"measure\",\"filter\":[\"==\",[\"geometry-type\"],\"LineString\"],\"paint\":{\"line-color\":\"#f97316\",\"line-width\":3,\"line-dasharray\":[2,1]}}")
         addLayer("{\"id\":\"m_pts\",\"type\":\"circle\",\"source\":\"measure\",\"filter\":[\"==\",[\"geometry-type\"],\"Point\"],\"paint\":{\"circle-radius\":6,\"circle-color\":\"#ffffff\",\"circle-stroke-color\":\"#f97316\",\"circle-stroke-width\":3}}")
         return "{\"version\":8,\"sources\":{$src},\"layers\":[$lay]}"
+    }
+
+    /** المحدد + رؤوس المعلم المفرد (الرأس المختار sv=1) */
+    fun selectionJson(geoms: List<org.locationtech.jts.geom.Geometry>, verts: List<Pair<org.locationtech.jts.geom.Coordinate, Boolean>>): String {
+        if (geoms.isEmpty()) return EMPTY
+        val sb = StringBuilder("{\"type\":\"FeatureCollection\",\"features\":[")
+        var first = true
+        for (g in geoms) {
+            if (!first) sb.append(','); first = false
+            sb.append("{\"type\":\"Feature\",\"properties\":{},\"geometry\":")
+            com.fieldmap.gis.gis.GeoJsonIO.writeGeometry(sb, g)
+            sb.append('}')
+        }
+        for ((c, sv) in verts) {
+            sb.append(",{\"type\":\"Feature\",\"properties\":{\"sv\":${if (sv) 1 else 0}},\"geometry\":{\"type\":\"Point\",\"coordinates\":[${c.x},${c.y}]}}")
+        }
+        sb.append("]}")
+        return sb.toString()
     }
 
     /** نقاط القياس كـ GeoJSON: رؤوس + خط (أو مضلع) */

@@ -169,4 +169,17 @@ object GeomEdit {
         }
         return best
     }
+
+    /** يستخرج من ناتج عملية ما يطابق نوع الطبقة فقط (مثلاً مضلعات من تقاطع مختلط) */
+    fun coerce(kind: GeomKind, g: Geometry?): Geometry? {
+        if (g == null || g.isEmpty) return null
+        val simple = Geo.flatten(g).flatMap { explode(it) }.filter { Geo.kindOf(it) == kind && !it.isEmpty }
+        if (simple.isEmpty()) return null
+        if (simple.size == 1) return simple[0]
+        return when (kind) {
+            GeomKind.POINT -> gf.createMultiPoint(simple.map { it as Point }.toTypedArray())
+            GeomKind.LINE -> gf.createMultiLineString(simple.map { it as LineString }.toTypedArray())
+            else -> gf.createMultiPolygon(simple.map { it as Polygon }.toTypedArray())
+        }
+    }
 }

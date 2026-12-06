@@ -109,7 +109,8 @@ fun Overlays(vm: AppViewModel) {
             confirmButton = { TextButton(onClick = { vm.logs = null }) { Text("إغلاق") } },
         )
     }
-    vm.table?.let { TableDialog(vm, it) }
+    vm.tableLayer?.let { TableScreen(vm, it) }
+    EditDialogs(vm)
 }
 
 @Composable
@@ -155,47 +156,6 @@ fun ImportDialog(vm: AppViewModel, items: List<ImportItem>) {
                     Button(onClick = { vm.confirmImport() }, enabled = items.any { it.include }, modifier = Modifier.weight(1f)) { Text("إضافة للمشروع") }
                     OutlinedButton(onClick = { vm.cancelImport() }, modifier = Modifier.weight(1f)) { Text("إلغاء") }
                 }
-            }
-        }
-    }
-}
-
-/** جدول الخصائص (قراءة) مع مساحة/طول محسوبين جيوديسياً */
-@Composable
-fun TableDialog(vm: AppViewModel, t: TableData) {
-    Dialog(onDismissRequest = { vm.table = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("📋 ${t.layer.name} — ${t.layer.count} سجل" + if (t.truncated) " (أول 1000)" else "", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { vm.table = null }) { Text("إغلاق") }
-                }
-                val spatial = t.layer.kind != GeomKind.NONE
-                val extra = when (t.layer.kind) { GeomKind.POLYGON -> "المساحة م²"; GeomKind.LINE -> "الطول م"; else -> null }
-                val w = 130.dp
-                Box(Modifier.horizontalScroll(rememberScrollState())) {
-                    Column {
-                        Row(Modifier.background(MaterialTheme.colorScheme.primaryContainer)) {
-                            Text("#", Modifier.width(60.dp).padding(6.dp), fontWeight = FontWeight.Bold)
-                            if (extra != null) Text(extra, Modifier.width(w).padding(6.dp), fontWeight = FontWeight.Bold)
-                            t.layer.fields.forEach { Text(it.name, Modifier.width(w).padding(6.dp), fontWeight = FontWeight.Bold, maxLines = 1) }
-                        }
-                        LazyColumn {
-                            items(t.rows) { f ->
-                                Row {
-                                    Text("${f.id}", Modifier.width(60.dp).padding(6.dp), style = MaterialTheme.typography.bodySmall)
-                                    if (extra != null) {
-                                        val v = f.geom?.let { g -> if (t.layer.kind == GeomKind.POLYGON) Geo.area(g) else Geo.length(g) }
-                                        Text(v?.let { String.format(java.util.Locale.US, "%,.2f", it) } ?: "", Modifier.width(w).padding(6.dp), style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    t.layer.fields.forEach { fd -> Text(f.attrs[fd.name]?.toString() ?: "", Modifier.width(w).padding(6.dp), maxLines = 2, style = MaterialTheme.typography.bodySmall) }
-                                }
-                                HorizontalDivider()
-                            }
-                        }
-                    }
-                }
-                if (!spatial) Text("جدول بلا هندسة", color = Color.Gray)
             }
         }
     }

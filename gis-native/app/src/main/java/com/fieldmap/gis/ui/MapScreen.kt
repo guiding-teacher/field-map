@@ -56,6 +56,7 @@ import com.fieldmap.gis.domain.GeomKind
 import com.fieldmap.gis.domain.LayerInfo
 import com.fieldmap.gis.gis.Crs
 import com.fieldmap.gis.gis.Geo
+import com.fieldmap.gis.gis.GeomEdit
 import com.fieldmap.gis.gis.Units
 import org.json.JSONObject
 import org.locationtech.jts.geom.Coordinate
@@ -88,8 +89,16 @@ fun MapScreen(vm: AppViewModel) {
     var identified by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     val measuringNow by rememberUpdatedState(measuring)
     val layersNow by rememberUpdatedState(vm.layers)
+    var editMode by remember { mutableStateOf("select") }
+    var draft by remember { mutableStateOf(listOf<Coordinate>()) }
+    var drawOp by remember { mutableStateOf<String?>(null) }
+    val editModeNow by rememberUpdatedState(editMode)
+    val drawOpNow by rememberUpdatedState(drawOp)
+    val draftNow by rememberUpdatedState(draft)
+    val editingLayer = vm.layers.firstOrNull { it.table == vm.editTable }
+    val editingNow by rememberUpdatedState(editingLayer)
 
-    BackHandler { if (measuring) { measuring = false; pts = emptyList() } else vm.closeProject() }
+    BackHandler { if (vm.editTable != null) vm.stopEditing() else if (measuring) { measuring = false; pts = emptyList() } else vm.closeProject() }
 
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->
@@ -119,7 +128,39 @@ fun MapScreen(vm: AppViewModel) {
             m.addOnCameraMoveListener { m.cameraPosition.target?.let { center = it }; zoom = m.cameraPosition.zoom }
             m.addOnCameraIdleListener { m.cameraPosition.target?.let { vm.saveCamera(it.latitude, it.longitude, m.cameraPosition.zoom) } }
             m.addOnMapClickListener { ll ->
+                val el = editingNow
                 if (measuringNow) pts = pts + ll
+                else if (el != null && el.kind != GeomKind.NONE) {
+                    if (editModeNow == "draw") {
+                        var c = Coordinate(ll.longitude, ll.latitude)
+                        if (vm.snapOn) vm.snapPoint(c)?.let { c = it }
+                        val kind = when (drawOpNow) { "split" -> GeomKind.LINE; "erase" -> GeomKind.POLYGON; else -> el.kind }
+                        if (kind == GeomKind.POINT && drawOpNow == null) vm.addFeature(el.table, org.locationtech.jts.geom.GeometryFactory().createPoint(c), openAttrs = false)
+                        else draft = draftNow + c
+                    } else {
+                        // 1) التقاط رأس من المعلم المفرد المحدد
+                        val one = vm.selectedFeatures().singleOrNull()
+                        val sp = m.projection.toScreenLocation(ll)
+                        var hit: GeomEdit.VRef? = null
+                        if (one?.geom != null && el.kind != GeomKind.POINT) {
+                            var best = 40f * ctx.resources.displayMetrics.density / 2.5f
+                            for ((ref, c) in GeomEdit.vertices(one.geom)) {
+                                val q = m.projection.toScreenLocation(LatLng(c.y, c.x))
+                                val d = Math.hypot((q.x - sp.x).toDouble(), (q.y - sp.y).toDouble()).toFloat()
+                                if (d < best) { best = d; hit = ref }
+                            }
+                        }
+                        if (hit != null) vm.selVertex = hit
+                        else {
+                            val ids = MapStyle.layerIds(el).filter { m.style?.getLayer(it) != null }.toTypedArray()
+                            val f = if (ids.isEmpty()) emptyList() else m.queryRenderedFeatures(sp, *ids)
+                            val fid = f.firstOrNull()?.properties()?.get("_fid")?.asLong
+                            if (fid == null) { if (!vm.multiSelect) vm.select(emptyList()) }
+                            else if (vm.multiSelect) vm.select(if (fid in vm.selection) vm.selection - fid else vm.selection + fid)
+                            else vm.select(listOf(fid))
+                        }
+                    }
+                }
                 else {
                     val ids = layersNow.filter { it.visible }.flatMap { MapStyle.layerIds(it) }.filter { m.style?.getLayer(it) != null }.toTypedArray()
                     if (ids.isNotEmpty()) {
@@ -142,8 +183,21 @@ fun MapScreen(vm: AppViewModel) {
         style = null
         m.setStyle(Style.Builder().fromJson(styleJson)) { s -> style = s }
     }
-    LaunchedEffect(style, pts, areaMode) {
-        style?.getSourceAs<GeoJsonSource>("measure")?.setGeoJson(MapStyle.measureJson(pts.map { doubleArrayOf(it.longitude, it.latitude) }, areaMode))
+    LaunchedEffect(style, pts, areaMode, draft, editingLayer?.kind, drawOp) {
+        val src = style?.getSourceAs<GeoJsonSource>("measure") ?: return@LaunchedEffect
+        if (vm.editTable != null && draft.isNotEmpty()) {
+            val poly = (drawOp == null && editingLayer?.kind == GeomKind.POLYGON) || drawOp == "erase"
+            src.setGeoJson(MapStyle.measureJson(draft.map { doubleArrayOf(it.x, it.y) }, poly))
+        } else src.setGeoJson(MapStyle.measureJson(pts.map { doubleArrayOf(it.longitude, it.latitude) }, areaMode))
+    }
+    LaunchedEffect(vm.editTable) { editMode = "select"; draft = emptyList(); drawOp = null; if (vm.editTable == null) vm.multiSelect = false }
+    LaunchedEffect(style, vm.selection, vm.selVertex, vm.editVersion, vm.editTable) {
+        val st = style ?: return@LaunchedEffect
+        val sel = if (vm.editTable != null) vm.selectedFeatures() else emptyList()
+        val geoms = sel.mapNotNull { it.geom }
+        val one = sel.singleOrNull()?.geom
+        val verts = if (one != null && editingLayer?.kind != GeomKind.POINT) GeomEdit.vertices(one).take(3000).map { (r, c) -> c to (r == vm.selVertex) } else emptyList()
+        st.getSourceAs<GeoJsonSource>("sel")?.setGeoJson(MapStyle.selectionJson(geoms, verts))
     }
     LaunchedEffect(map, vm.zoomTo) {
         val m = map ?: return@LaunchedEffect
@@ -209,6 +263,12 @@ fun MapScreen(vm: AppViewModel) {
             }
         }
 
+        // لوحة التحرير
+        editingLayer?.let { el ->
+            EditPanel(vm, el, center?.let { Coordinate(it.longitude, it.latitude) }, editMode, { editMode = it }, draft, { draft = it }, drawOp, { drawOp = it },
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 52.dp))
+        }
+
         // شريط الإحداثيات
         center?.let { c ->
             val u = try { val d = Crs.utmFor(c.longitude, c.latitude); val r = Crs.converter(Crs.WGS84, d)(c.longitude, c.latitude); "UTM ${d.name.substringAfter("UTM zone ")}: E ${String.format(Locale.US, "%.1f", r[0])}  N ${String.format(Locale.US, "%.1f", r[1])}" } catch (e: Exception) { "" }
@@ -223,7 +283,7 @@ fun MapScreen(vm: AppViewModel) {
 
     if (showLayers) {
         ModalBottomSheet(onDismissRequest = { showLayers = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            LayersPanel(vm) { picker.launch(arrayOf("*/*")) }
+            LayersPanel(vm, { picker.launch(arrayOf("*/*")) }, { showLayers = false })
         }
     }
     identified?.let { list ->
@@ -241,12 +301,13 @@ private fun MapBtn(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun LayersPanel(vm: AppViewModel, onImport: () -> Unit) {
+fun LayersPanel(vm: AppViewModel, onImport: () -> Unit, onClose: () -> Unit = {}) {
     var rename by remember { mutableStateOf<LayerInfo?>(null) }
     var delete by remember { mutableStateOf<LayerInfo?>(null) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Text("الطبقات (الأعلى في القائمة يُرسم فوق)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Button(onClick = onImport, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) { Text("📥 استيراد ملفات (Shapefile / GeoJSON / KML / KMZ / GPX / CSV / ZIP)") }
+        Button(onClick = onImport, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) { Text("📥 استيراد ملفات (Shapefile / GeoJSON / KML / KMZ / GPX / CSV / XLSX / GPKG / ZIP)") }
+        OutlinedButton(onClick = { vm.showCreateLayer = true; onClose() }, modifier = Modifier.fillMaxWidth()) { Text("＋ طبقة جديدة (نقاط / خطوط / مضلعات / جدول)") }
         if (vm.layers.isEmpty()) Text("لا توجد طبقات بعد.", color = Color.Gray)
         // الترتيب في القاعدة تصاعدي (الأخير يُرسم فوق)؛ نعرض معكوساً ليوافق ما يتوقعه المستخدم
         vm.layers.reversed().forEach { l ->
@@ -266,9 +327,10 @@ fun LayersPanel(vm: AppViewModel, onImport: () -> Unit) {
                         TextButton(onClick = { vm.moveLayer(l.table, -1) }) { Text("⬇") }
                         if (l.bounds != null) TextButton(onClick = { vm.zoomToLayer(l) }) { Text("🎯 تكبير") }
                         TextButton(onClick = { vm.showTable(l) }) { Text("📋 الجدول") }
+                        TextButton(onClick = { vm.startEditing(l.table); onClose() }) { Text("✏️ تحرير") }
                         TextButton(onClick = { rename = l }) { Text("✏️ اسم") }
                         TextButton(onClick = { vm.duplicateLayer(l.table) }) { Text("⧉ نسخ") }
-                        if (l.kind != GeomKind.NONE) TextButton(onClick = { vm.exportLayerGeoJson(l) }) { Text("⤓ GeoJSON") }
+                        TextButton(onClick = { vm.exportDialogLayer = l }) { Text("⤓ تصدير") }
                         TextButton(onClick = { delete = l }) { Text("🗑 حذف", color = Color.Red) }
                     }
                     if (l.kind != GeomKind.NONE) {
