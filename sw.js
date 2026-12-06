@@ -1,7 +1,8 @@
 /* عامل الخدمة: تشغيل التطبيق بدون إنترنت وحفظ البلاطات التي سبق عرضها */
-const APP = "app-v7", TILES = "tiles-v1", MAX_TILES = 3000;
+const APP = "app-v8", TILES = "tiles-v1", MAX_TILES = 3000;
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg"];
 const FILES = [
+ "https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js",
  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",
  "https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css",
  "https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css",
@@ -13,7 +14,7 @@ const FILES = [
  "https://cdn.jsdelivr.net/npm/geographiclib-geodesic@2.1.1/geographiclib-geodesic.min.js"
 ];
 const LIBS = ["cdnjs.cloudflare.com", "cdn.jsdelivr.net", "cdn.sheetjs.com"];
-const TILE_HOSTS = /(^|\.)(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)$/;
+const TILE_HOSTS = /(^|\.)(tile\.openstreetmap\.org|basemaps\.cartocdn\.com|tile\.opentopomap\.org)$/;
 self.addEventListener("install", e => e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL).then(() => Promise.allSettled(FILES.map(u => c.add(new Request(u, {mode: "cors"})))))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== APP && n !== TILES).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 async function put(name, req, res) {

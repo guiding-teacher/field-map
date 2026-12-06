@@ -91,12 +91,15 @@ input[type=color]{height:44px;padding:4px}
 #editbar{position:fixed;z-index:998;left:6px;right:6px;bottom:calc(74px + env(safe-area-inset-bottom));border-radius:14px;padding:6px}
 #editbar[hidden]{display:none}
 #editbar .row{margin-bottom:6px}#editbar select{padding:7px;font-size:13px;flex:1;min-width:0}
-#editbar .tools{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#editbar .tools{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 #editbar .tools button{padding:4px 0;font-size:10px;display:flex;flex-direction:column;align-items:center;border-radius:10px}
 #editbar .tools button[hidden]{display:none}
-#editbar .tools span{font-size:17px}
+#editbar .tools span{font-size:15px}
 button:disabled{opacity:.35}
-body.editing .leaflet-bottom{bottom:210px}
+body.editing .leaflet-bottom{bottom:250px}
+#modal .live hr{border-color:var(--line);margin:6px 0}
+#table .thead input{flex:1;min-width:0;padding:8px}
+#table .thead{flex-wrap:wrap}
 .mover{width:40px;height:40px;border-radius:50%;background:#00e5ff;color:#000;border:3px solid #fff;font:700 22px/34px sans-serif;text-align:center;box-shadow:0 2px 10px #0008}
 .mid{width:14px;height:14px;margin:2px;border-radius:50%;background:#fff;border:2px solid #00b8d4;opacity:.9}
 #table{position:fixed;inset:0;z-index:1500;background:var(--bg);display:none;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
@@ -181,6 +184,10 @@ body.editing .leaflet-bottom{bottom:210px}
     <button class="pri" id="newLayerBtn">＋ Feature Class</button>
     <button data-import-shp>📥 تحميل Shapefile</button>
     <button id="expLayers">🗂️ تصدير الكل</button>
+    <button id="printBtn">🖨️ خريطة للطباعة</button>
+    <button id="expDxf">📐 تصدير DXF</button>
+    <button id="statsBtn">📈 إحصائيات</button>
+    <button id="gotoBtn">🧭 اذهب لإحداثي</button>
   </div>
   <div id="layerList"></div>
   <div id="vertices"></div>
@@ -221,6 +228,7 @@ body.editing .leaflet-bottom{bottom:210px}
     <button data-tool="select"><span>👆</span>تحديد</button>
     <button data-tool="move"><span>✥</span>نقل</button>
     <button data-tool="verts"><span>◇</span>رؤوس</button>
+    <button id="edOps"><span>🧰</span>عمليات</button>
     <button id="edInfo" data-need><span>📝</span>بيانات</button>
     <button id="edCopy" data-need><span>⧉</span>نسخ</button>
     <button id="edDel" data-need><span>🗑️</span>حذف</button>
@@ -235,7 +243,7 @@ body.editing .leaflet-bottom{bottom:210px}
   </div>
 </div>
 <div id="table">
-  <div class="thead"><b id="tblTitle"></b><button id="tblField">＋ حقل</button><button class="on" id="tblClose">✔️ تم</button></div>
+  <div class="thead"><b id="tblTitle"></b><button id="tblField">＋ حقل</button><button id="tblCalc">🧮</button><button id="tblStats">📈</button><button class="on" id="tblClose">✔️ تم</button><input id="tblSearch" placeholder="🔍 بحث في الجدول"><button id="tblSelect">☑️ حدد النتائج</button></div>
   <div id="tblBody"></div>
   <div class="tfoot"><button id="tblPrev">‹ السابق</button><span id="tblPage"></span><button id="tblNext">التالي ›</button></div>
 </div>
@@ -262,6 +270,7 @@ body.editing .leaflet-bottom{bottom:210px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/geographiclib-geodesic@2.1.1/geographiclib-geodesic.min.js"></script>
 <script>
 "use strict";
@@ -340,6 +349,8 @@ const tile = (url, attr, max = 19) => L.tileLayer(url, {attribution: attr, maxZo
 const layers = [
   {name: "OpenStreetMap", l: tile("https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap")},
   {name: "خريطة CARTO", l: tile("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png", "© OpenStreetMap © CARTO")},
+  {name: "طبوغرافية", l: tile("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", "© OpenStreetMap © OpenTopoMap", 17)},
+  {name: "خريطة داكنة", l: tile("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png", "© OpenStreetMap © CARTO")},
   {name: "قمر صناعي", l: tile("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "© Esri", 18)}
 ];
 let activeLayer = null;
@@ -676,6 +687,7 @@ function updateGuide() {
 /* ========== أوضاع التفاعل ========== */
 let mode = null, moveId = null;
 function showBanner(text, tools = {}) {
+  $("barSave").textContent = tools.next ? "➕ التالي" : "💾 حفظ";
   $("banner").style.display = "flex"; document.body.classList.add("tool");
   $("banner").firstElementChild.textContent = text;
   $("barUndo").hidden = !tools.undo; $("barSave").hidden = !tools.save;
@@ -694,12 +706,13 @@ function refreshBar() {
   if (mode === "draw") {
     const l = activeDraw(); if (!l) return;
     if (draft.tool !== "create") {
-      const f = selected(), tips = {select: "اضغط على معلم لتحديده", move: "حدد معلماً ثم اسحب المقبض ✥", verts: "حدد معلماً: اسحب الرأس، الدائرة البيضاء تضيف رأساً، واضغط الرأس لحذفه"};
-      return showBanner(`${l.name}: ${f ? `المحدد «${featureName(f, 0)}»\n${metricsText(l, f.g)}\n` : ""}${tips[draft.tool]}`, {undo: true});
+      const f = selected(), tips = {select: "اضغط المعالم لتحديدها أو إلغاء تحديدها، ثم 🧰 للعمليات", move: "حدد معلماً ثم اسحب المقبض ✥", verts: "حدد معلماً: اسحب الرأس، الدائرة البيضاء تضيف رأساً، واضغط الرأس لحذفه"};
+      const info = draft.sels.length > 1 ? `المحدد ${draft.sels.length} معالم\n` : f ? `المحدد «${featureName(f, 0)}»\n${metricsText(l, f.g)}\n` : "";
+      return showBanner(`${l.name}: ${info}${tips[draft.tool]}`, {undo: true});
     }
     const c = draft.pts.at(-1), u = c && toUTM(c.lat, c.lng);
-    const how = draft.ctype === "free" ? "ارسم بإصبعك على الخريطة" : draft.ctype === "rect" ? "اضغط ركنين متقابلين" : draft.ctype === "circle" ? "اضغط المركز ثم نقطة على المحيط" : l.geom === "point" ? "اضغط لوضع نقطة" : l.geom === "line" ? "اضغط لإضافة رؤوس الخط ثم «حفظ»" : "اضغط لإضافة الرؤوس، واضغط الرأس الأول أو «حفظ»";
-    return showBanner(`✏️ ${l.name}: ${how} (${draft.pts.length})${c ? `\n\u2066${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}${u ? ` | E ${u.e.toFixed(1)} N ${u.n.toFixed(1)}` : ""}\u2069` : ""}`, {undo: true, save: ["line", "polygon"].includes(draft.ctype)});
+    const how = draft.op ? OPS[draft.op] + " ثم «تم»" : draft.ctype === "free" ? "ارسم بإصبعك على الخريطة" : draft.ctype === "rect" ? "اضغط ركنين متقابلين" : draft.ctype === "circle" ? "اضغط المركز ثم نقطة على المحيط" : l.geom === "point" ? "اضغط لوضع نقطة" : l.geom === "line" ? "أضف الرؤوس، واضغط الرأس الأخير لإنهاء الخط" : "أضف الرؤوس، واضغط الرأس الأول للإغلاق. «تم» يحفظ تلقائياً";
+    return showBanner(`✏️ ${l.name}: ${how} (${draft.pts.length})${c ? `\n\u2066${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}${u ? ` | E ${u.e.toFixed(1)} N ${u.n.toFixed(1)}` : ""}\u2069` : ""}`, {undo: true, save: !draft.op && ["line", "polygon"].includes(draft.ctype), next: true});
   }
   showBanner(modeText);
 }
@@ -710,9 +723,11 @@ function setMode(m, text, id) {
   if (m) refreshBar(); else { hideBanner(); updateGuide(); }
 }
 const updateCross = () => $("cross").style.display = ["add", "measure"].includes(sheet) || mode === "measure" || (mode === "draw" && draft.tool === "create" && draft.ctype !== "free") ? "block" : "none";
-$("bannerBtn").onclick = () => {
+$("bannerBtn").onclick = async () => {
   if (!mode) return stopRoute();
-  const editing = mode === "draw"; setMode(null); openSheet(null);
+  const editing = mode === "draw";
+  if (editing) { await autoSave(); draft.pts = []; draft.op = null; setSel([]); }
+  setMode(null); openSheet(null);
   if (editing) { renderLayers(); drawDraft(); }
 };
 $("barUndo").onclick = () => $(mode === "draw" ? "drawUndo" : "mUndo").click();
@@ -908,7 +923,7 @@ function saveFile(blob, name) {
 }
 
 /* ========== لقطة الشاشة: رسم البلاطات والعناصر على Canvas ========== */
-function screenshot() {
+function screenshot(forPrint) {
   return new Promise(resolve => {
   const box = $("map").getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2);
   const cv = document.createElement("canvas");
@@ -939,7 +954,7 @@ function screenshot() {
   const dot = (p, color, r = 7) => { const c = px(p); g.beginPath(); g.arc(c.x, c.y, r, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke(); };
   proj().shapes.forEach(s => path(s.coords, safeColor(s.color), s.type === "area"));
   layersOf().filter(l => l.visible).forEach(l => feats(l).forEach(f => {
-    const color = safeColor(l.color);
+    const color = safeColor(styleColor(l, f));
     if (l.geom === "point") return dot(f.g, color, 6);
     if (l.geom === "line") return f.g.forEach(q => path(q, color, false));
     f.g.forEach(poly => {
@@ -965,6 +980,7 @@ function screenshot() {
   pts.forEach(p => dot(p, "#f59e0b"));
   if (me) dot(me, "#2563eb", 8);
   const iso = t => "\u2068" + t + "\u2069"; /* عزل اتجاه كل جزء */
+  if (forPrint === true) { label(activeLayer.options.attribution, box.width / 2, box.height - 12); return resolve(cv); }
   let title = `${iso(proj().name)}  |  ${iso(stamp().replace("_", "  "))}`;
   if (isPoly) title += `  |  ${iso(fmtArea(polyArea(pts)))}`;
   label(title, box.width / 2, 18);
@@ -1598,7 +1614,7 @@ async function buildShapefile(p, layers, first, choice) {
 $("expShp").onclick = () => exportShp(layersOf(), proj().name, true);
 
 /* ========== تدوير الخريطة بإصبعين ========== */
-const APP_VERSION = "1.4";
+const APP_VERSION = "1.5";
 $("ver").textContent = "الإصدار " + APP_VERSION;
 const canRotate = typeof map.setBearing === "function";
 const northIcon = () => $("btnNorth").firstElementChild.style.cssText = `display:inline-block;transform:rotate(${canRotate ? map.getBearing() : 0}deg)`;
@@ -1625,7 +1641,8 @@ const shpPane = map.createPane("shp", map.getPane("overlayPane").parentElement);
 shpPane.style.zIndex = 350;
 const shpRenderer = L.canvas({pane: "shp", padding: .5, tolerance: 8});
 const gLayers = L.layerGroup().addTo(map), gDraft = L.layerGroup().addTo(map);
-const emptyDraft = () => ({layerId: null, pts: [], tool: "create", ctype: "polygon", sel: null});
+const emptyDraft = () => ({layerId: null, pts: [], tool: "create", ctype: "polygon", sel: null, sels: [], op: null});
+const setSel = ids => { draft.sels = ids; draft.sel = ids.at(-1) ?? null; };
 let draft = emptyDraft(), snapOn = true, undoLog = [], redoLog = [];
 
 const layersOf = (p = proj()) => (p.layers ||= []);
@@ -1704,11 +1721,11 @@ function renderLayers() {
   layersOf().filter(shown).sort((x, y) => rank(x) - rank(y)).forEach(l => {
     const list = feats(l), labels = l.labels && list.length <= 150;
     list.forEach((f, i) => {
-      const sel = mode === "draw" && f.id === draft.sel;
-      const style = {pane: "shp", renderer: shpRenderer, color: sel ? "#00e5ff" : l.color, weight: sel ? 6 : 3, fillColor: sel ? "#00e5ff" : l.color, fillOpacity: l.geom === "point" ? .9 : sel ? .25 : l.fill ? .15 : 0, fill: l.geom !== "line"};
+      const sel = mode === "draw" && draft.sels.includes(f.id);
+      const paint = styleColor(l, f), style = {pane: "shp", renderer: shpRenderer, color: sel ? "#00e5ff" : paint, weight: sel ? 6 : l.width || 3, fillColor: sel ? "#00e5ff" : paint, fillOpacity: l.geom === "point" ? .9 : sel ? .25 : l.fill ? l.opacity ?? .15 : 0, fill: l.geom !== "line"};
       const layer = l.geom === "point" ? L.circleMarker(f.g, {...style, radius: sel ? 10 : 7, color: sel ? "#00e5ff" : "#fff", weight: sel ? 4 : 2})
         : l.geom === "line" ? L.polyline(f.g, style) : L.polygon(f.g, style);
-      if (labels) layer.bindTooltip(esc(featureName(f, i)), {permanent: true, direction: "center", className: "lbl"});
+      if (labels) layer.bindTooltip(esc(labelOf(l, f, i)), {permanent: true, direction: "center", className: "lbl"});
       layer.on("click", e => {
         if (mode && !(mode === "draw" && draft.tool !== "create")) return;
         L.DomEvent.stopPropagation(e);
@@ -1779,12 +1796,13 @@ async function layerOptions(l) {
   const r = await dialog("خصائص الكلاس", [{name: "name", label: "الاسم", value: l.name}, {name: "ds", label: "المجموعة", type: "select", value: l.ds || "", options: setOptions()},
     {name: "color", label: "اللون", type: "color", value: safeColor(l.color)},
     yesNo("fill", "تعبئة المضلعات (لا = حدود فقط)", l.fill), yesNo("labels", "إظهار الأسماء", l.labels)],
-    [{id: "ok", text: "💾 حفظ", cls: "pri"}, {id: "shp", text: "🗂️ Shapefile"}, {id: "geo", text: "🌐 GeoJSON"}, {id: "clear", text: "🧹 تفريغ المعالم"}, {id: "del", text: "🗑️ حذف الكلاس", cls: "bad"}, {id: null, text: "إغلاق"}]);
+    [{id: "ok", text: "💾 حفظ", cls: "pri"}, {id: "sym", text: "🎨 الرموز"}, {id: "shp", text: "🗂️ Shapefile"}, {id: "geo", text: "🌐 GeoJSON"}, {id: "clear", text: "🧹 تفريغ المعالم"}, {id: "del", text: "🗑️ حذف الكلاس", cls: "bad"}, {id: null, text: "إغلاق"}]);
   if (!r) return;
   if (r.action === "del") { if (await confirmBox(`حذف الكلاس "${l.name}" بكل معالمه؟`)) { dropLayer(l); renderLayers(); } return; }
   if (r.action === "clear") { if (await confirmBox(`حذف كل معالم "${l.name}"؟`)) { commit(l, () => LD.set(l.id, [])); } return; }
   Object.assign(l, {name: r.name.trim() || l.name, ds: r.ds || null, color: r.color, fill: r.fill === "1", labels: r.labels === "1"});
   save(); renderLayers(); drawDraft();
+  if (r.action === "sym") return symbology(l);
   if (r.action === "shp") exportShp([l], l.name);
   if (r.action === "geo") saveFile(new Blob([JSON.stringify({type: "FeatureCollection", features: layerGeoJSON(l)})], {type: "application/geo+json"}), `${fileSafe(l.name)}.geojson`);
 }
@@ -1798,24 +1816,30 @@ function travel(from, to) {
   const step = from.pop(); if (!step) return toast("لا يوجد ما يمكن التراجع عنه");
   const l = layersOf().find(x => x.id === step.id); if (!l) return;
   to.push({id: l.id, data: JSON.stringify(feats(l))}); LD.set(l.id, JSON.parse(step.data)); saveLayer(l);
-  if (!selected()) draft.sel = null;
+  setSel(draft.sels.filter(id => feats(activeDraw() || l).some(f => f.id === id)));
   renderLayers(); drawDraft();
 }
 
 /* ---------- جلسة التحرير (Editor) ---------- */
-function startDraw(l) {
+async function startDraw(l) {
+  if (draft.layerId !== l.id) await autoSave();
   if (draft.layerId !== l.id) draft = {...emptyDraft(), layerId: l.id, ctype: CTYPES[l.geom][0][0]};
-  draft.tool = "create"; l.visible = true; const d = setsOf().find(x => x.id === l.ds); if (d) d.visible = true;
+  draft.tool = "create"; draft.op = null; setSel([]); l.visible = true; const d = setsOf().find(x => x.id === l.ds); if (d) d.visible = true;
   save(); openSheet(null); setMode("draw"); renderLayers(); drawDraft();
 }
 function stopEditing() { if (mode === "draw") setMode(null); renderLayers(); drawDraft(); }
-function setTool(tool) {
-  draft.tool = tool; if (tool === "create") draft.sel = null;
+async function setTool(tool) {
+  if (tool === "create" && draft.tool === "create") { setMode("draw"); renderLayers(); drawDraft(); return; }
+  if (tool !== "create") await autoSave();
+  draft.tool = tool; draft.op = null;
+  if (tool === "create") setSel([]); else if (tool === "verts" && draft.sels.length > 1) setSel([draft.sel]);
   setMode("draw"); renderLayers(); drawDraft();
 }
 function selectFeature(l, f) {
   if (draft.layerId !== l.id) draft = {...emptyDraft(), layerId: l.id, ctype: CTYPES[l.geom][0][0], tool: draft.tool};
-  draft.sel = f.id; renderLayers(); drawDraft();
+  if (draft.tool === "select") setSel(draft.sels.includes(f.id) ? draft.sels.filter(x => x !== f.id) : [...draft.sels, f.id]);
+  else setSel([f.id]);
+  renderLayers(); drawDraft();
 }
 /* الالتقاط (Snapping) على رؤوس المعالم والنقاط القريبة */
 function snap(ll, skip) {
@@ -1836,7 +1860,7 @@ function circleRing(c, edge) {
 }
 function addDraft(ll, exact) {
   const l = activeDraw(); if (!l) return stopEditing();
-  if (draft.tool !== "create") { draft.sel = null; renderLayers(); return drawDraft(); }
+  if (draft.tool !== "create") { setSel([]); renderLayers(); return drawDraft(); }
   const c = exact ? ll : snap(ll), pt = {lat: c.lat, lng: c.lng};
   if (l.geom === "point") { draft.pts = [pt]; drawDraft(); return finishDraft(); }
   if (draft.ctype === "rect" || draft.ctype === "circle") {
@@ -1861,20 +1885,32 @@ function drawDraft() {
     if (draft.pts.length <= 150) draft.pts.forEach((c, i) => {
       const m = dragMarker(c, vIcon("vtx", i + 1));
       m.on("dragend", () => { const q = snap(m.getLatLng()); draft.pts[i] = {lat: q.lat, lng: q.lng}; setTimeout(drawDraft); });
-      m.on("click", () => { if (i === 0 && closed) finishDraft(); });
+      m.on("click", () => {
+        if ((i === 0 && closed) || (l.geom === "line" && !draft.op && i === draft.pts.length - 1 && i > 0)) return finishDraft();
+        draftVertex(i);
+      });
     });
   }
   if (l && mode === "draw") drawHandles(l);
   state.draft = {pid: state.current, ...draft}; save();
   renderVertices(); renderEditBar(); refreshBar();
 }
+async function draftVertex(i) {
+  const c = draft.pts[i];
+  const r = await dialog(`الرأس ${i + 1}`, [{name: "c", label: "خط العرض، خط الطول", value: `${c.lat.toFixed(7)}, ${c.lng.toFixed(7)}`}],
+    [{id: "ok", text: "💾 تطبيق", cls: "pri"}, {id: "del", text: "🗑️ حذف الرأس", cls: "bad"}, {id: "here", text: "🚶 انقله لموقعي"}, {id: null, text: "إلغاء"}]);
+  if (!r) return;
+  if (r.action === "del") draft.pts.splice(i, 1);
+  else { const q = r.action === "here" ? await capture() : parseCoords(r.c); if (!q) return; draft.pts[i] = {lat: q.lat, lng: q.lng}; }
+  drawDraft();
+}
 /* مقابض النقل وتعديل الرؤوس للمعلم المحدد */
 function drawHandles(l) {
   const f = selected(); if (!f) return;
   if (draft.tool === "move") {
-    const center = l.geom === "point" ? L.latLng(f.g) : boundsOf(flatCoords(l, f)).getCenter();
+    const group = picked(), center = boundsOf(group.flatMap(x => flatCoords(l, x))).getCenter();
     const m = dragMarker(center, vIcon("mover", "✥", 40));
-    m.on("dragend", () => { const to = m.getLatLng(), dLat = to.lat - center.lat, dLng = to.lng - center.lng; setTimeout(() => commit(l, () => shiftFeature(l, f, dLat, dLng))); });
+    m.on("dragend", () => { const to = m.getLatLng(), dLat = to.lat - center.lat, dLng = to.lng - center.lng; setTimeout(() => commit(l, () => group.forEach(x => shiftFeature(l, x, dLat, dLng)))); });
   }
   if (draft.tool !== "verts") return;
   if (l.geom === "point") {
@@ -1914,8 +1950,14 @@ async function vertexDialog(l, f, ring, i) {
   const set = q => commit(l, () => ring ? ring[i] = {lat: q.lat, lng: q.lng} : f.g = {lat: q.lat, lng: q.lng});
   if (r.action === "here") { const q = await capture(); if (q) set(q); return; }
   if (r.action === "del") {
-    if (ring.length <= (l.geom === "polygon" ? 3 : 2)) return toast("لا يمكن حذف المزيد من الرؤوس");
-    return commit(l, () => ring.splice(i, 1));
+    if (ring.length > (l.geom === "polygon" ? 3 : 2)) return commit(l, () => ring.splice(i, 1));
+    /* لم تعد الحلقة صالحة: يحذف الجزء أو الفتحة أو المعلم */
+    if (!(await confirmBox("حذف هذا الرأس يلغي الشكل. حذف الجزء كاملاً؟"))) return;
+    return commit(l, () => {
+      if (l.geom === "line") f.g.splice(f.g.indexOf(ring), 1);
+      else { const poly = f.g.find(p => p.includes(ring)); if (poly[0] === ring) f.g.splice(f.g.indexOf(poly), 1); else poly.splice(poly.indexOf(ring), 1); }
+      if (!f.g.length) { LD.set(l.id, feats(l).filter(x => x !== f)); setSel([]); }
+    });
   }
   if (r.action === "split") return commit(l, () => {
     const tail = ring.slice(i); ring.splice(i + 1);
@@ -1923,18 +1965,21 @@ async function vertexDialog(l, f, ring, i) {
   });
   const q = parseCoords(r.c); if (!q) return toast("إحداثيات غير صحيحة"); set(q);
 }
-async function finishDraft() {
+const enough = () => { const l = activeDraw(); return !!l && draft.pts.length >= (draft.op === "cut" ? 2 : draft.op ? 3 : {point: 1, line: 2, polygon: 3}[l.geom]) && (!["rect", "circle"].includes(draft.ctype) || draft.pts.length > 3); };
+/* حفظ الرسم الجاري في الكلاس المختار دون سؤال */
+async function autoSave() { if (draft.pts.length && enough()) await finishDraft(); }
+function finishDraft() {
   const l = activeDraw(); if (!l) return;
-  const need = {point: 1, line: 2, polygon: 3}[l.geom];
+  const need = draft.op === "cut" ? 2 : draft.op ? 3 : {point: 1, line: 2, polygon: 3}[l.geom];
   if (draft.pts.length < need) return toast(`تحتاج ${need} نقاط على الأقل`);
   const pts = draft.pts.slice();
-  if (l.geom === "polygon" && pts.length < 150 && selfIntersects(pts) && !(await confirmBox("أضلاع المضلع متقاطعة. حفظه كما هو؟"))) return;
+  if (draft.op) return applyShapeOp(pts);
   const g = l.geom === "point" ? pts[0] : l.geom === "line" ? [pts] : [[pts]];
-  const props = await askProps(l, {NAME: `${l.name} ${feats(l).length + 1}`}, "معلم جديد", {l, g});
-  if (!props) { if (["rect", "circle"].includes(draft.ctype) || l.geom === "point") { draft.pts = []; drawDraft(); } return; }
+  const crossed = l.geom === "polygon" && pts.length < 150 && selfIntersects(pts);
+  const f = {id: newId(), g, props: {NAME: `${l.name} ${feats(l).length + 1}`}};
   draft.pts = [];
-  commit(l, () => feats(l).push({id: newId(), g, props}));
-  toast("✅ حفظ المعلم");
+  commit(l, () => feats(l).push(f));
+  toast(crossed ? "⚠️ حُفظ، لكن أضلاع المضلع متقاطعة — عدّل الرؤوس" : `✅ حُفظ في «${l.name}»`, crossed ? 4000 : 1500);
 }
 function metricsText(l, g) {
   if (l.geom === "point") { const u = toUTM(g.lat, g.lng); return `${g.lat.toFixed(7)}, ${g.lng.toFixed(7)}${u ? ` | UTM ${u.zone}${u.hemi} E ${u.e.toFixed(2)} N ${u.n.toFixed(2)}` : ""}`; }
@@ -1961,17 +2006,22 @@ async function editFeature(l, f) {
   commit(l, () => f.props = props);
   if (props._action === "coords") return showCoords(l, f);
   if (props._action === "copy") return copyFeature(l, f);
-  if (props._action === "verts" || props._action === "move") { selectFeature(l, f); openSheet(null); setTool(props._action); }
+  if (props._action === "verts" || props._action === "move") { if (draft.layerId !== l.id) draft = {...emptyDraft(), layerId: l.id, ctype: CTYPES[l.geom][0][0]}; draft.tool = props._action; setSel([f.id]); openSheet(null); setTool(props._action); }
+}
+async function deleteSelected(l) {
+  const ids = new Set(draft.sels); if (!(await confirmBox(`حذف ${ids.size} معلم محدد؟`))) return;
+  setSel([]); commit(l, () => LD.set(l.id, feats(l).filter(x => !ids.has(x.id))));
 }
 async function deleteFeature(l, f) {
   if (!(await confirmBox("حذف هذا المعلم؟"))) return;
-  draft.sel = null; commit(l, () => LD.set(l.id, feats(l).filter(x => x.id !== f.id)));
+  setSel([]); commit(l, () => LD.set(l.id, feats(l).filter(x => x.id !== f.id)));
 }
 function copyFeature(l, f) {
   const copy = {id: newId(), g: JSON.parse(JSON.stringify(f.g)), props: {...f.props, NAME: featureName(f, 0) + " (نسخة)"}};
   const a = map.containerPointToLatLng([0, 0]), b = map.containerPointToLatLng([28, 28]);
   shiftFeature(l, copy, b.lat - a.lat, b.lng - a.lng);
-  selectFeature(l, copy); commit(l, () => feats(l).push(copy)); openSheet(null); setTool("move");
+  if (draft.layerId !== l.id) draft = {...emptyDraft(), layerId: l.id, ctype: CTYPES[l.geom][0][0]};
+  draft.tool = "move"; setSel([copy.id]); commit(l, () => feats(l).push(copy)); openSheet(null); setTool("move");
 }
 async function showCoords(l, f) {
   const rows = flatCoords(l, f).map((c, i) => { const u = toUTM(c.lat, c.lng); return [i + 1, c.lat.toFixed(7), c.lng.toFixed(7), u ? u.e.toFixed(2) : "", u ? u.n.toFixed(2) : "", u ? u.zone + u.hemi : ""]; });
@@ -2004,9 +2054,9 @@ $("edType").onchange = async e => {
   if (l?.geom !== geom) {
     l = layersOf().find(x => x.geom === geom && x.ds === activeDraw()?.ds) || layersOf().find(x => x.geom === geom) || await addClass(activeDraw()?.ds, geom);
     if (!l || l.geom !== geom) return renderEditBar();
-    startDraw(l);
-  }
-  draft.ctype = ctype; draft.pts = []; setTool("create");
+    await startDraw(l);
+  } else await autoSave();
+  draft.ctype = ctype; draft.pts = []; draft.op = null; setSel([]); setTool("create");
 };
 $("editbar").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -2014,7 +2064,7 @@ $("editbar").onclick = e => {
   if (b.dataset.tool) return setTool(b.dataset.tool);
   if (b.id === "edInfo" && f) editFeature(l, f);
   if (b.id === "edCopy" && f) copyFeature(l, f);
-  if (b.id === "edDel" && f) deleteFeature(l, f);
+  if (b.id === "edDel" && f) deleteSelected(l);
   if (b.id === "edUndo") travel(undoLog, redoLog);
   if (b.id === "edRedo") travel(redoLog, undoLog);
   if (b.id === "edTable") openTable(l);
@@ -2063,7 +2113,9 @@ let table = null;
 const tableKeys = l => [...new Set(["NAME", ...l.fields, ...feats(l).flatMap(f => Object.keys(f.props))])];
 function openTable(l, page = 0) {
   table = {l, page}; openSheet(null);
-  const keys = tableKeys(l), list = feats(l), per = 50, pages = Math.max(1, Math.ceil(list.length / per));
+  const keys = tableKeys(l), q = $("tblSearch").value.trim().toLowerCase();
+  const list = q ? feats(l).filter(f => Object.values(f.props).some(v => String(v).toLowerCase().includes(q))) : feats(l), per = 50;
+  table.list = list; const pages = Math.max(1, Math.ceil(list.length / per));
   table.page = page = Math.min(page, pages - 1);
   $("tblTitle").textContent = `📊 ${l.name} (${list.length})`;
   $("tblPage").textContent = `${page + 1} / ${pages}`;
@@ -2071,7 +2123,15 @@ function openTable(l, page = 0) {
     list.slice(page * per, (page + 1) * per).map((f, n) => `<tr data-id="${f.id}"><td>${page * per + n + 1}</td><td><button data-zoom>🔍</button><button data-rm>🗑️</button></td>${keys.map((k, i) => `<td><input data-k="${i}" value="${esc(f.props[k] ?? "")}"></td>`).join("")}<td class="geo">${esc(metricsText(l, f.g))}</td></tr>`).join("") + "</table>";
   $("table").style.display = "flex";
 }
-const closeTable = () => { $("table").style.display = "none"; table = null; };
+const closeTable = () => { $("table").style.display = "none"; table = null; $("tblSearch").value = ""; };
+$("tblSearch").oninput = () => openTable(table.l, 0);
+$("tblCalc").onclick = async () => { const {l, page} = table; await fieldCalc(l); openTable(l, page); };
+$("tblStats").onclick = () => statistics([table.l]);
+$("tblSelect").onclick = async () => {
+  const {l, list} = table, ids = list.map(f => f.id); if (!ids.length) return toast("لا توجد نتائج");
+  closeTable(); await startDraw(l); await setTool("select"); setSel(ids); renderLayers(); drawDraft();
+  map.fitBounds(boundsOf(list.flatMap(f => flatCoords(l, f))), {padding: [60, 150], maxZoom: 18, animate: false});
+};
 $("tblClose").onclick = closeTable;
 $("tblPrev").onclick = () => openTable(table.l, Math.max(0, table.page - 1));
 $("tblNext").onclick = () => openTable(table.l, table.page + 1);
@@ -2095,7 +2155,7 @@ $("tblBody").onclick = async e => {
   if (!row) return;
   const f = feats(l).find(x => x.id === row.dataset.id);
   if (e.target.closest("[data-rm]")) { await deleteFeature(l, f); return openTable(l, page); }
-  if (e.target.closest("[data-zoom]")) { closeTable(); startDraw(l); selectFeature(l, f); setTool("select"); map.fitBounds(boundsOf(flatCoords(l, f)), {padding: [60, 150], maxZoom: 18, animate: false}); }
+  if (e.target.closest("[data-zoom]")) { closeTable(); await startDraw(l); await setTool("select"); selectFeature(l, f); map.fitBounds(boundsOf(flatCoords(l, f)), {padding: [60, 150], maxZoom: 18, animate: false}); }
 };
 $("tblField").onclick = async () => {
   const {l, page} = table, r = await dialog("حقل جديد", [{name: "name", label: "اسم الحقل", value: ""}]);
@@ -2306,6 +2366,315 @@ function projection(crs) {
 }
 $("expLayers").onclick = () => exportShp(layersOf(), proj().name + "_layers");
 
+/* ========== العمليات الهندسية: دمج وقص وتقاطع وفتحات وحرم ========== */
+const PC = () => window.polygonClipping;
+const toPC = g => g.map(poly => poly.map(r => closeRing(r).map(xyOf)));
+const fromPC = mp => mp.map(poly => poly.map(r => r.slice(0, -1).map(c => ({lat: c[1], lng: c[0]}))).filter(r => r.length > 2))
+  .filter(poly => poly.length && polyArea(poly[0]) > .05); /* إسقاط الشظايا المجهرية */
+const clone = v => JSON.parse(JSON.stringify(v));
+const picked = () => { const l = activeDraw(); return l ? draft.sels.map(id => feats(l).find(f => f.id === id)).filter(Boolean) : []; };
+/* مستوى محلي بالأمتار حول نقطة مرجعية */
+function localFrame(o) {
+  const M = 111320, k = Math.cos(o.lat * Math.PI / 180);
+  return {to: c => [(c.lng - o.lng) * M * k, (c.lat - o.lat) * M], from: p => [o.lng + p[0] / (M * k), o.lat + p[1] / M]};
+}
+/* أشرطة بعرض r حول مسار، مع دوائر عند الرؤوس عند طلب الحرم */
+function strips(path, r, frame, round) {
+  const out = [], pts = path.map(frame.to);
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], len = Math.hypot(bx - ax, by - ay); if (!len) continue;
+    const ux = (bx - ax) / len, uy = (by - ay) / len, e = round ? 0 : r;
+    const q = [[ax - ux * e - uy * r, ay - uy * e + ux * r], [bx + ux * e - uy * r, by + uy * e + ux * r], [bx + ux * e + uy * r, by + uy * e - ux * r], [ax - ux * e + uy * r, ay - uy * e - ux * r]];
+    out.push([[...q, q[0]].map(frame.from)]);
+  }
+  if (round) pts.forEach(([x, y]) => { const c = Array.from({length: 32}, (_, i) => [x + r * Math.cos(i * Math.PI / 16), y + r * Math.sin(i * Math.PI / 16)]); out.push([[...c, c[0]].map(frame.from)]); });
+  return out;
+}
+const unionAll = list => list.length ? PC().union(list[0], ...list.slice(1)) : [];
+function chainLines(parts) {
+  const pool = parts.map(p => p.slice()), out = [], near = (a, b) => dist(a, b) < .5;
+  while (pool.length) {
+    let line = pool.shift(), grew = true;
+    while (grew) {
+      grew = false;
+      for (let i = 0; i < pool.length; i++) {
+        const p = pool[i], r = p.slice().reverse();
+        if (near(line.at(-1), p[0])) line = line.concat(p.slice(1));
+        else if (near(line.at(-1), r[0])) line = line.concat(r.slice(1));
+        else if (near(line[0], p.at(-1))) line = p.concat(line.slice(1));
+        else if (near(line[0], r.at(-1))) line = r.concat(line.slice(1));
+        else continue;
+        pool.splice(i, 1); grew = true; break;
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+/* تقسيم خط عند تقاطعاته مع خط القص */
+function splitLine(part, cut) {
+  const pieces = []; let cur = [part[0]];
+  for (let i = 1; i < part.length; i++) {
+    const a = part[i - 1], b = part[i], hits = [];
+    for (let j = 1; j < cut.length; j++) {
+      const c = cut[j - 1], d = cut[j], den = (b.lng - a.lng) * (d.lat - c.lat) - (b.lat - a.lat) * (d.lng - c.lng); if (!den) continue;
+      const t = ((c.lng - a.lng) * (d.lat - c.lat) - (c.lat - a.lat) * (d.lng - c.lng)) / den;
+      const u = ((c.lng - a.lng) * (b.lat - a.lat) - (c.lat - a.lat) * (b.lng - a.lng)) / den;
+      if (t > 1e-9 && t < 1 - 1e-9 && u >= 0 && u <= 1) hits.push(t);
+    }
+    hits.sort((x, y) => x - y).forEach(t => { const p = {lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t}; cur.push(p); pieces.push(cur); cur = [p]; });
+    cur.push(b);
+  }
+  pieces.push(cur); return pieces;
+}
+/* استبدال معالم محددة بنتائج العملية كخطوة تراجع واحدة */
+function replaceFeatures(l, olds, news) {
+  const ids = new Set(olds.map(f => f.id));
+  setSel(news.map(f => f.id));
+  commit(l, () => LD.set(l.id, [...feats(l).filter(f => !ids.has(f.id)), ...news]));
+}
+const made = (g, props) => ({id: newId(), g, props: {...props}});
+function runOp(kind) {
+  const l = activeDraw(), list = picked(), first = list[0];
+  if (!first) return toast("حدد معلماً أولاً بأداة 👆 تحديد");
+  const needPC = l.geom === "polygon" && ["merge", "subtract", "intersect"].includes(kind);
+  if (needPC && !PC()) return toast("مكتبة العمليات لم تحمل، تأكد من الإنترنت");
+  if (["merge", "subtract", "intersect"].includes(kind) && list.length < 2) return toast("حدد معلمين أو أكثر");
+  try {
+    if (kind === "merge") {
+      if (l.geom === "point") return toast("الدمج للخطوط والمضلعات");
+      const g = l.geom === "line" ? chainLines(list.flatMap(f => f.g)) : fromPC(PC().union(...list.map(f => toPC(f.g))));
+      replaceFeatures(l, list, [made(g, first.props)]);
+    }
+    if (kind === "subtract" || kind === "intersect") {
+      if (l.geom !== "polygon") return toast("هذه العملية للمضلعات");
+      const rest = list.slice(1).map(f => toPC(f.g));
+      const g = fromPC(kind === "subtract" ? PC().difference(toPC(first.g), ...rest) : PC().intersection(toPC(first.g), ...rest));
+      if (!g.length) return toast("لا توجد مساحة ناتجة");
+      if (kind === "subtract") replaceFeatures(l, [first], [made(g, first.props)]);
+      else { const f = made(g, {...first.props, NAME: "تقاطع " + featureName(first, 0)}); replaceFeatures(l, [], [f]); }
+    }
+    if (kind === "explode") {
+      const news = list.flatMap(f => l.geom === "point" ? [f] : f.g.map((part, i) => made([part], {...f.props, NAME: f.g.length > 1 ? `${featureName(f, 0)} ${i + 1}` : featureName(f, 0)})));
+      replaceFeatures(l, list, news);
+    }
+    toast("✅ تمت العملية");
+  } catch (e) { toast("⚠️ تعذرت العملية، تحقق من سلامة الأشكال"); }
+}
+/* عمليات تحتاج رسم شكل مساعد: قص بخط، فتحة، توسيع، اقتطاع */
+function startShapeOp(op) {
+  const l = activeDraw(); if (!picked().length) return toast("حدد معلماً أولاً");
+  if (op !== "cut" && l.geom !== "polygon") return toast("هذه العملية للمضلعات");
+  if (l.geom === "point") return toast("القص للخطوط والمضلعات");
+  if (!PC() && l.geom === "polygon") return toast("مكتبة العمليات لم تحمل");
+  draft.op = op; draft.pts = []; draft.tool = "create"; draft.ctype = op === "cut" ? "line" : "polygon";
+  setMode("draw"); renderLayers(); drawDraft();
+}
+const OPS = {cut: "✂️ القص بخط: ارسم خطاً يعبر المعلم", hole: "🕳️ فتحة: ارسم مضلعاً داخل المعلم", extend: "➕ توسيع: ارسم مضلعاً يضاف إلى المعلم", split: "🔪 تقسيم: ارسم مضلعاً يفصل الجزء الذي بداخله"};
+function applyShapeOp(pts) {
+  const l = activeDraw(), op = draft.op, targets = picked(), olds = [], news = [];
+  try {
+    targets.forEach(f => {
+      if (op === "cut" && l.geom === "line") {
+        const pieces = f.g.flatMap(p => splitLine(p, pts));
+        if (pieces.length > f.g.length) { olds.push(f); pieces.forEach((p, i) => news.push(made([p], {...f.props, NAME: `${featureName(f, 0)} ${i + 1}`}))); }
+      } else if (op === "cut") {
+        const frame = localFrame(pts[0]), out = fromPC(PC().difference(toPC(f.g), unionAll(strips(pts, .005, frame, false))));
+        if (out.length > f.g.length) { olds.push(f); out.forEach((p, i) => news.push(made([p], {...f.props, NAME: `${featureName(f, 0)} ${i + 1}`}))); }
+      } else {
+        const tool = toPC([[pts]]);
+        if (op === "hole" || op === "extend") {
+          const out = fromPC(op === "hole" ? PC().difference(toPC(f.g), tool) : PC().union(toPC(f.g), tool));
+          if (out.length) { olds.push(f); news.push(made(out, f.props)); }
+        } else {
+          const inside = fromPC(PC().intersection(toPC(f.g), tool)), outside = fromPC(PC().difference(toPC(f.g), tool));
+          if (inside.length && outside.length) { olds.push(f); news.push(made(outside, f.props), made(inside, {...f.props, NAME: featureName(f, 0) + " (جزء)"})); }
+        }
+      }
+    });
+  } catch { olds.length = 0; }
+  draft.op = null; draft.pts = []; draft.tool = "select";
+  if (!olds.length) { drawDraft(); return toast("لم يتغير شيء: تأكد أن الشكل المرسوم يقطع المعلم المحدد", 3500); }
+  replaceFeatures(l, olds, news); toast("✅ تمت العملية");
+}
+/* الحرم (Buffer) ينشئ مضلعات في كلاس مستقل */
+async function bufferOp() {
+  const l = activeDraw(), list = picked(); if (!list.length) return toast("حدد معلماً أولاً");
+  if (!PC()) return toast("مكتبة العمليات لم تحمل");
+  const r = await dialog("حرم (Buffer)", [{name: "m", label: "المسافة بالأمتار", type: "number", value: 10}]);
+  const m = parseNum(r?.m); if (!r) return; if (!(m > 0 && m <= 100000)) return toast("مسافة غير صحيحة");
+  if (list.reduce((n, f) => n + flatCoords(l, f).length, 0) > 3000) return toast("المعالم كبيرة جداً، حدد عدداً أقل");
+  let target = layersOf().find(x => x.geom === "polygon" && x.name === "الحرم") || newLayer("الحرم", "polygon", [], l.ds);
+  const news = list.map(f => {
+    const frame = localFrame(flatCoords(l, f)[0]);
+    const paths = l.geom === "point" ? [[f.g]] : l.geom === "line" ? f.g : f.g.flatMap(poly => poly.map(closeRing));
+    const shapes = paths.flatMap(p => strips(p, m, frame, true));
+    if (l.geom === "polygon") shapes.push(...toPC(f.g));
+    return made(fromPC(unionAll(shapes)), {NAME: `حرم ${m}م — ${featureName(f, 0)}`});
+  });
+  commit(target, () => LD.set(target.id, [...feats(target), ...news]));
+  toast(`✅ أضيف الحرم إلى كلاس «${target.name}»`, 3500);
+}
+function convertOp() {
+  const l = activeDraw(), list = picked(); if (!list.length) return toast("حدد معلماً أولاً");
+  if (l.geom === "point") return toast("التحويل للخطوط والمضلعات");
+  const geom = l.geom === "line" ? "polygon" : "line", name = geom === "line" ? "حدود محولة" : "مضلعات محولة";
+  const target = layersOf().find(x => x.geom === geom && x.name === name) || newLayer(name, geom, l.fields, l.ds);
+  const news = list.map(f => made(geom === "polygon" ? f.g.filter(p => p.length > 2).map(p => [p]) : f.g.flatMap(poly => poly.map(closeRing)), f.props)).filter(f => f.g.length);
+  if (!news.length) return toast("الخط يحتاج ثلاثة رؤوس على الأقل");
+  commit(target, () => LD.set(target.id, [...feats(target), ...news])); toast(`✅ أضيف إلى كلاس «${target.name}»`, 3500);
+}
+async function opsMenu() {
+  const n = picked().length;
+  const r = await dialog(`🧰 العمليات — المحدد: ${n}`, [{type: "html", html: '<div class="live">حدد المعالم بأداة 👆 (اضغط عدة معالم للتحديد المتعدد). المعلم الأول هو الأساس.</div>'}], [
+    {id: "merge", text: "🔗 دمج", cls: "pri"}, {id: "cut", text: "✂️ قص بخط", cls: "pri"}, {id: "subtract", text: "➖ طرح"}, {id: "intersect", text: "✳️ تقاطع"},
+    {id: "split", text: "🔪 تقسيم بمضلع"}, {id: "hole", text: "🕳️ فتحة"}, {id: "extend", text: "➕ توسيع"}, {id: "buffer", text: "⭕ حرم"},
+    {id: "explode", text: "💥 فصل الأجزاء"}, {id: "convert", text: "🔁 خط ⇄ مضلع"}, {id: "all", text: "☑️ تحديد الكل"}, {id: null, text: "إغلاق"}]);
+  if (!r) return;
+  if (["cut", "hole", "extend", "split"].includes(r.action)) return startShapeOp(r.action);
+  if (r.action === "buffer") return bufferOp();
+  if (r.action === "convert") return convertOp();
+  if (r.action === "all") { const l = activeDraw(); setSel(feats(l).map(f => f.id)); return setTool("select"); }
+  runOp(r.action);
+}
+$("edOps").onclick = opsMenu;
+
+/* ========== الرموز والإحصاء وحساب الحقول والبحث ========== */
+function styleColor(l, f) {
+  if (!l.colorBy) return l.color;
+  const key = String(f.props[l.colorBy] ?? ""); const values = l.cache ||= [];
+  if (!values.includes(key)) values.push(key);
+  return PALETTE[values.indexOf(key) % PALETTE.length];
+}
+async function symbology(l) {
+  const keys = tableKeys(l);
+  const r = await dialog("🎨 الرموز والتسميات", [
+    {name: "colorBy", label: "تلوين حسب حقل", type: "select", value: l.colorBy || "", options: [["", "— لون واحد —"], ...keys.map(k => [k, k])]},
+    {name: "labelField", label: "حقل التسمية", type: "select", value: l.labelField || "", options: [["", "الاسم"], ["@size", "المساحة / الطول"], ...keys.map(k => [k, k])]},
+    {name: "width", label: "سمك الخط (1-10)", type: "number", value: l.width || 3},
+    {name: "opacity", label: "شفافية التعبئة % (0-90)", type: "number", value: Math.round((l.opacity ?? .15) * 100)}]);
+  if (!r) return;
+  Object.assign(l, {colorBy: r.colorBy, labelField: r.labelField, width: Math.min(10, Math.max(1, +r.width || 3)), opacity: Math.min(.9, Math.max(0, (+r.opacity || 0) / 100))});
+  delete l.cache; save(); renderLayers();
+}
+function labelOf(l, f, i) {
+  if (l.labelField === "@size" && l.geom !== "point") { const m = featureMetrics(l, f); return m.area != null ? fmtArea(m.area) : fmtLen(m.length); }
+  return l.labelField && l.labelField !== "@size" ? String(f.props[l.labelField] ?? "") : featureName(f, i);
+}
+async function statistics(layers = layersOf()) {
+  const rows = layers.map(l => {
+    const m = feats(l).map(f => featureMetrics(l, f)), sum = k => m.reduce((s, x) => s + (x[k] || 0), 0);
+    const nums = tableKeys(l).map(k => { const v = feats(l).map(f => parseNum(f.props[k])).filter(x => x !== null); return v.length && v.length === feats(l).length ? `${k}: المجموع ${+v.reduce((a, b) => a + b, 0).toFixed(3)}، المعدل ${+(v.reduce((a, b) => a + b, 0) / v.length).toFixed(3)}` : null; }).filter(Boolean);
+    return `<b>${GICON[l.geom]} ${esc(l.name)}</b>: ${feats(l).length} معلم` + (l.geom === "polygon" ? `<br>المساحة ${fmtArea(sum("area"))} (${(sum("area") / 2500).toFixed(3)} دونم)` : "") + (l.geom !== "point" ? `<br>${l.geom === "line" ? "الطول" : "المحيط"} ${fmtLen(sum("length"))}` : "") + nums.map(t => "<br>" + esc(t)).join("");
+  });
+  await dialog("📈 الإحصائيات", [{type: "html", html: `<div class="live">${rows.join("<hr>") || "لا توجد طبقات"}</div>`}], [{id: null, text: "إغلاق"}]);
+}
+const CALC = [["area", "المساحة م²"], ["dunum", "المساحة بالدونم"], ["length", "الطول / المحيط م"], ["lat", "خط العرض"], ["lng", "خط الطول"], ["e", "UTM شرقيات"], ["n", "UTM شماليات"], ["serial", "ترقيم متسلسل"], ["value", "قيمة ثابتة"]];
+async function fieldCalc(l) {
+  const r = await dialog("🧮 حاسبة الحقول", [{name: "field", label: "اسم الحقل (جديد أو موجود)", value: ""}, {name: "op", label: "القيمة", type: "select", value: "area", options: CALC}, {name: "value", label: "القيمة الثابتة (عند اختيارها)", value: ""}]);
+  const k = r?.field.trim(); if (!k) return;
+  if (!l.fields.includes(k) && k !== "NAME") { l.fields.push(k); save(); }
+  commit(l, () => feats(l).forEach((f, i) => {
+    const m = featureMetrics(l, f), c = l.geom === "point" ? f.g : boundsOf(flatCoords(l, f)).getCenter(), u = toUTM(c.lat, c.lng);
+    const v = {area: m.area?.toFixed(2), dunum: m.area != null ? (m.area / 2500).toFixed(4) : undefined, length: m.length?.toFixed(2), lat: c.lat.toFixed(7), lng: c.lng.toFixed(7), e: u?.e.toFixed(2), n: u?.n.toFixed(2), serial: i + 1}[r.op];
+    f.props[k] = r.op === "value" ? r.value : v === undefined ? "" : Number(v);
+  }));
+}
+
+/* ========== تصدير DXF لبرامج CAD (إحداثيات UTM) ========== */
+function toDXF(layers) {
+  const first = layers.flatMap(l => feats(l).flatMap(f => flatCoords(l, f)))[0], zone = toUTM(first.lat, first.lng).zone;
+  const xy = c => proj4("WGS84", utmDef(zone, false), [c.lng, c.lat]);
+  const text = s => String(s).replace(/[\r\n]+/g, " ").replace(/[^\x20-\x7e]/g, ch => "\\U+" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0"));
+  const out = [], put = (...a) => { for (let i = 0; i < a.length; i += 2) out.push(a[i], a[i + 1]); };
+  put(0, "SECTION", 2, "ENTITIES");
+  layers.forEach((l, n) => {
+    const name = /^[\w-]+$/.test(l.name) ? l.name : `${l.geom.toUpperCase()}_${n + 1}`;
+    feats(l).forEach((f, i) => {
+      const c = l.geom === "point" ? f.g : flatCoords(l, f)[0];
+      if (l.geom === "point") { const [x, y] = xy(f.g); put(0, "POINT", 8, name, 10, x.toFixed(3), 20, y.toFixed(3), 30, 0); }
+      else (l.geom === "line" ? f.g : f.g.flat()).forEach(ring => {
+        put(0, "POLYLINE", 8, name, 66, 1, 70, l.geom === "polygon" ? 1 : 0);
+        ring.forEach(q => { const [x, y] = xy(q); put(0, "VERTEX", 8, name, 10, x.toFixed(3), 20, y.toFixed(3), 30, 0); });
+        put(0, "SEQEND", 8, name);
+      });
+      const [x, y] = xy(c); put(0, "TEXT", 8, name + "_TXT", 10, x.toFixed(3), 20, y.toFixed(3), 30, 0, 40, 2, 1, text(featureName(f, i)));
+    });
+  });
+  put(0, "ENDSEC", 0, "EOF");
+  return {text: out.join("\r\n") + "\r\n", zone};
+}
+$("expDxf").onclick = () => {
+  const layers = layersOf().filter(l => feats(l).length);
+  if (!layers.length || !window.proj4) return toast("لا توجد معالم للتصدير");
+  const d = toDXF(layers); saveFile(new Blob([d.text], {type: "application/dxf"}), `${fileSafe(proj().name)}_UTM${d.zone}.dxf`);
+};
+
+/* ========== خريطة للطباعة: عنوان ومفتاح ومقياس وسهم شمال ========== */
+function jpegPDF(jpeg, w, h) {
+  const enc = new TextEncoder(), chunks = [], offs = []; let len = 0;
+  const add = d => { const b = typeof d === "string" ? enc.encode(d) : d; chunks.push(b); len += b.length; };
+  const obj = (i, body) => { offs[i] = len; add(`${i} 0 obj\n`); body(); add("\nendobj\n"); };
+  const W = 842, H = +(842 * h / w).toFixed(2), content = `q ${W} 0 0 ${H} 0 0 cm /I Do Q`;
+  add("%PDF-1.4\n");
+  obj(1, () => add("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => add("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"));
+  obj(3, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4, () => { add(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`); add(jpeg); add("\nendstream"); });
+  obj(5, () => add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+  const x = len; add(`xref\n0 6\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(chunks, {type: "application/pdf"});
+}
+async function printMap() {
+  const r = await dialog("🖨️ خريطة للطباعة", [{name: "title", label: "عنوان الخريطة", value: proj().name}, {name: "by", label: "إعداد", value: state.settings.author || ""}],
+    [{id: "pdf", text: "📄 PDF", cls: "pri"}, {id: "png", text: "🖼️ صورة"}, {id: null, text: "إلغاء"}]);
+  if (!r) return;
+  state.settings.author = r.by; save(); openSheet(null);
+  await waitTiles();
+  const shot = await screenshot(true); if (!shot) return;
+  const legend = layersOf().filter(l => shown(l) && feats(l).length), pad = 24, top = 80, side = legend.length ? 260 : 0;
+  const mw = shot.width, mh = shot.height, cv = document.createElement("canvas");
+  cv.width = mw + side + pad * 2; cv.height = mh + top + 110;
+  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+  g.direction = "rtl"; g.fillStyle = "#0b3b46"; g.textAlign = "center"; g.font = "bold 34px sans-serif"; g.fillText(r.title, cv.width / 2, 50);
+  g.drawImage(shot, pad, top); g.strokeStyle = "#0b3b46"; g.lineWidth = 3; g.strokeRect(pad, top, mw, mh);
+  g.textAlign = "right";
+  if (side) {
+    const x = cv.width - pad - 8; let y = top + 24; g.font = "bold 22px sans-serif"; g.fillText("مفتاح الخريطة", x, y);
+    g.font = "17px sans-serif";
+    legend.slice(0, 20).forEach(l => { y += 34; g.fillStyle = safeColor(l.color); g.fillRect(x - 22, y - 15, 22, 16); g.fillStyle = "#111"; g.fillText(`${l.name} (${feats(l).length})`, x - 32, y); });
+  }
+  /* مقياس رسم بطول مناسب */
+  const k = mw / $("map").clientWidth, mpp = dist(map.containerPointToLatLng([0, 300]), map.containerPointToLatLng([100, 300])) / 100 / k;
+  const raw = mpp * 220, pow = 10 ** Math.floor(Math.log10(raw)), nice = [5, 2, 1].find(n => n * pow <= raw) * pow, bar = nice / mpp, by = top + mh + 40;
+  g.fillStyle = "#111"; g.fillRect(pad, by, bar, 10); g.fillStyle = "#fff"; g.fillRect(pad + bar / 4, by + 2, bar / 4, 6); g.fillRect(pad + bar * .75, by + 2, bar / 4, 6);
+  g.fillStyle = "#111"; g.font = "18px sans-serif"; g.textAlign = "left"; g.fillText(fmtLen(nice), pad, by + 34);
+  g.save(); g.translate(pad + mw - 40, top + 52); g.rotate((map.getBearing?.() || 0) * Math.PI / 180);
+  g.beginPath(); g.moveTo(0, -32); g.lineTo(16, 22); g.lineTo(0, 10); g.lineTo(-16, 22); g.closePath(); g.fillStyle = "#0b3b46"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+  g.fillStyle = "#0b3b46"; g.textAlign = "center"; g.font = "bold 18px sans-serif"; g.fillText("N", 0, -38); g.restore();
+  const c = map.getCenter(), u = toUTM(c.lat, c.lng);
+  g.textAlign = "right"; g.font = "16px sans-serif"; g.fillStyle = "#111";
+  g.fillText(`⁨${stamp().split("_")[0]}⁩${r.by ? " | إعداد: " + r.by : ""} | مَسّاح GIS`, cv.width - pad, by + 8);
+  g.fillText(`⁦WGS84${u ? ` | UTM ${u.zone}${u.hemi}` : ""} | ${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}⁩`, cv.width - pad, by + 34);
+  const type = r.action === "pdf" ? "image/jpeg" : "image/png";
+  cv.toBlob(async b => {
+    if (!b) return toast("تعذر إنشاء الخريطة");
+    saveFile(r.action === "pdf" ? jpegPDF(new Uint8Array(await b.arrayBuffer()), cv.width, cv.height) : b, `${fileSafe(r.title)}.${r.action === "pdf" ? "pdf" : "png"}`);
+    toast("✅ حفظت الخريطة");
+  }, type, .92);
+}
+$("printBtn").onclick = printMap;
+$("statsBtn").onclick = () => statistics();
+$("gotoBtn").onclick = async () => {
+  const r = await dialog("🧭 اذهب إلى إحداثي", [{name: "c", label: "خط العرض، خط الطول — أو UTM: شرقيات شماليات نطاق", value: ""}],
+    [{id: "go", text: "انتقال", cls: "pri"}, {id: "add", text: "انتقال وإضافة نقطة"}, {id: null, text: "إلغاء"}]);
+  if (!r) return;
+  const n = latinDigits(r.c).split(/[,،\s]+/).filter(Boolean).map(Number);
+  const c = n.length === 3 ? fromUTM(n[0], n[1], n[2], false) : parseCoords(latinDigits(r.c));
+  if (!c) return toast("إحداثيات غير صحيحة");
+  openSheet(null); follow = false; map.setView(c, 18); if (r.action === "add") addPoint(c);
+};
+
 /* ========== التشغيل ========== */
 (async function init() {
   db = await openDB();
@@ -2317,7 +2686,7 @@ $("expLayers").onclick = () => exportShp(layersOf(), proj().name + "_layers");
   dragMode = state.settings.drag !== false; dragLabel();
   /* استرجاع القياس والرسم غير المكتمل */
   if (state.measure?.pid === state.current) { const {pid, ...m} = state.measure; measure = m; }
-  if (state.draft?.pid === state.current) { const {pid, ...d} = state.draft; draft = {...emptyDraft(), ...d, sel: null, tool: "create"}; }
+  if (state.draft?.pid === state.current) { const {pid, ...d} = state.draft; draft = {...emptyDraft(), ...d, sel: null, sels: [], op: null, tool: "create"}; }
   await loadLayers();
   setLayer(state.settings.layer); autoLabel(); renderAll(); drawMeasure();
   if (proj().points.length) fitAll();

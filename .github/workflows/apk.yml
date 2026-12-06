@@ -41,4 +41,4 @@ jobs:
         if: env.SIGNED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.4.$GITHUB_RUN_NUMBER" FieldMap.apk --title "مَسّاح GIS 1.4.$GITHUB_RUN_NUMBER" --notes "$(git log -1 --pretty=%s)" --latest
+        run: gh release create "v1.5.$GITHUB_RUN_NUMBER" FieldMap.apk --title "مَسّاح GIS 1.5.$GITHUB_RUN_NUMBER" --notes "$(git log -1 --pretty=%s)" --latest
