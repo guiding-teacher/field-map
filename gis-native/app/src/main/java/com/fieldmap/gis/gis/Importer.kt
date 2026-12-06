@@ -1,6 +1,8 @@
 package com.fieldmap.gis.gis
 
+import com.fieldmap.gis.data.GpkgImport
 import com.fieldmap.gis.domain.ParsedLayer
+import java.io.File
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
@@ -11,12 +13,10 @@ class ImportOutcome(val layers: List<ParsedLayer>, val errors: List<String>)
 /** يحول ملفات المستخدم إلى طبقات مقروءة. لا يدّعي دعم صيغة لم تنفذ فعلاً */
 object Importer {
     private val UNSUPPORTED = mapOf(
-        "xlsx" to "XLSX مجدول للمرحلة B — صدّره الآن إلى CSV",
         "xls" to "XLS غير مدعوم — صدّره إلى CSV",
-        "gpkg" to "استيراد GeoPackage مجدول للمرحلة B",
         "gdb" to "File Geodatabase غير مدعوم مباشرة (ترخيص ESRI) — حوّله إلى GeoPackage أو Shapefile",
         "tif" to "Raster/GeoTIFF مجدول للمرحلة E", "tiff" to "Raster/GeoTIFF مجدول للمرحلة E",
-        "dxf" to "استيراد DXF مجدول للمرحلة B",
+        "dxf" to "استيراد DXF لم ينفذ بعد — حوّله إلى Shapefile أو GeoJSON",
     )
 
     private fun ext(n: String) = n.substringAfterLast('.', "").lowercase()
@@ -41,7 +41,7 @@ object Importer {
         return out
     }
 
-    fun parse(input: List<SourceFile>): ImportOutcome {
+    fun parse(input: List<SourceFile>, cacheDir: File? = null): ImportOutcome {
         val layers = ArrayList<ParsedLayer>()
         val errors = ArrayList<String>()
         val files = try { expand(input) } catch (e: Exception) { errors.add("تعذر فك الضغط: ${e.message}"); input }
@@ -60,6 +60,8 @@ object Importer {
                     "geojson", "json" -> layers += GeoJsonIO.parse(String(f.bytes, Charsets.UTF_8), b)
                     "kml" -> layers += KmlIO.parse(f.bytes, b)
                     "gpx" -> layers += GpxIO.parse(f.bytes, b)
+                    "xlsx" -> layers += XlsxIO.parse(f.bytes, b)
+                    "gpkg" -> layers += GpkgImport.read(f.bytes, b, cacheDir ?: throw IllegalArgumentException("مجلد مؤقت غير متاح"))
                     "csv", "txt", "tsv" -> layers += CsvIO.parse(f.bytes, b)
                     "shp", "dbf", "prj", "cpg", "shx", "zip", "kmz" -> {}
                     else -> errors.add("${leaf(f.name)}: " + (UNSUPPORTED[e] ?: "صيغة غير مدعومة (.$e)"))

@@ -85,11 +85,14 @@ object CsvIO {
     fun parse(bytes: ByteArray, baseName: String): List<ParsedLayer> {
         val text = decode(bytes)
         val d = detectDelimiter(text)
-        val rows = parseRows(text, d)
+        return fromRows(parseRows(text, d), baseName, d == ';' || d == '\t', "CSV")
+    }
+
+    /** يبني الطبقات من صفوف نصية (CSV أو XLSX) */
+    fun fromRows(rows: List<List<String>>, baseName: String, comma: Boolean, source: String): List<ParsedLayer> {
         if (rows.size < 2) throw IllegalArgumentException("الملف لا يحتوي على بيانات")
         val head = rows[0].mapIndexed { i, h -> h.trim().ifEmpty { "col${i + 1}" } }
         val names = LayerBuilder.uniqueNames(head)
-        val comma = d == ';' || d == '\t'
         val latI = names.indexOfFirst { isLat(it) }
         val lngI = names.indexOfFirst { isLng(it) }
         val warnings = ArrayList<String>()
@@ -116,6 +119,6 @@ object CsvIO {
         }
         if (bad > 3) warnings.add("إجمالي الأسطر المتخطاة: $bad")
         if (latI < 0 || lngI < 0) warnings.add("لم يعثر على عمودي خط العرض والطول — سيضاف كجدول بلا هندسة")
-        return LayerBuilder.build(baseName, "CSV", Crs.WGS84, raw, warnings)
+        return LayerBuilder.build(baseName, source, Crs.WGS84, raw, warnings)
     }
 }

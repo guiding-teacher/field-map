@@ -123,29 +123,7 @@ class GeoPackage private constructor(val file: File, private val db: SQLiteDatab
         try {
             table = "lyr_${nextTableId()}"
             val spatial = p.kind != GeomKind.NONE
-            val cols = fields.joinToString("") { ", ${q(it.name)} ${it.type.sql}" }
-            db.execSQL("CREATE TABLE ${q(table)}(fid INTEGER PRIMARY KEY AUTOINCREMENT${if (spatial) ", geom BLOB" else ""}$cols)")
-            val insertCols = (if (spatial) listOf("fid", "geom") else listOf("fid")) + fields.map { it.name }
-            val st = db.compileStatement("INSERT INTO ${q(table)}(${insertCols.joinToString(",") { q(it) }}) VALUES(${insertCols.joinToString(",") { "?" }})")
-            val rtree = spatial && createRtree(table)
-            val rt = if (rtree) db.compileStatement("INSERT INTO ${q("rtree_${table}_geom")}(id,minx,maxx,miny,maxy) VALUES(?,?,?,?,?)") else null
-            val env = Envelope()
-            p.features.forEachIndexed { i, f ->
-                st.clearBindings()
-                val fid = i + 1L
-                st.bindLong(1, fid)
-                var k = 2
-                if (spatial) {
-                    if (f.geom == null) st.bindNull(k) else st.bindBlob(k, GpkgGeom.encode(f.geom, 4326))
-                    k++
-                    f.geom?.takeIf { !it.isEmpty }?.envelopeInternal?.let { e ->
-                        env.expandToInclude(e)
-                        rt?.let { r -> r.clearBindings(); r.bindLong(1, fid); r.bindDouble(2, e.minX); r.bindDouble(3, e.maxX); r.bindDouble(4, e.minY); r.bindDouble(5, e.maxY); r.executeInsert() }
-                    }
-                }
-                p.fields.forEachIndexed { j, fd -> bind(st, k + j, fields[j].type, f.attrs[fd.name]) }
-                st.executeInsert()
-            }
+            val env = writeTable(table, spatial, fields, p.features.map { f -> Feature(f.id, f.geom, p.fields.indices.associate { j -> fields[j].name to f.attrs[p.fields[j].name] }) })
             val ord = db.rawQuery("SELECT COALESCE(MAX(ord),0)+1 FROM msg_layers", null).use { it.moveToFirst(); it.getInt(0) }
             val color = PALETTE[(ord - 1) % PALETTE.size]
             val cv = ContentValues()
@@ -254,6 +232,159 @@ class GeoPackage private constructor(val file: File, private val db: SQLiteDatab
         val p = ParsedLayer(info.name + " (نسخة)", info.kind, info.fields, features(table), null, info.source)
         return addLayer(p)
     }
+
+    /** ينشئ جدول الطبقة ويدرج المعالم (معرفاتها ثابتة) ويعيد غلافها */
+    private fun writeTable(table: String, spatial: Boolean, fields: List<FieldDef>, feats: List<Feature>): Envelope {
+        val cols = fields.joinToString("") { ", ${q(it.name)} ${it.type.sql}" }
+        db.execSQL("CREATE TABLE ${q(table)}(fid INTEGER PRIMARY KEY AUTOINCREMENT${if (spatial) ", geom BLOB" else ""}$cols)")
+        val insertCols = (if (spatial) listOf("fid", "geom") else listOf("fid")) + fields.map { it.name }
+        val st = db.compileStatement("INSERT INTO ${q(table)}(${insertCols.joinToString(",") { q(it) }}) VALUES(${insertCols.joinToString(",") { "?" }})")
+        val rtree = spatial && createRtree(table)
+        val rt = if (rtree) db.compileStatement("INSERT INTO ${q("rtree_${table}_geom")}(id,minx,maxx,miny,maxy) VALUES(?,?,?,?,?)") else null
+        val env = Envelope()
+        feats.forEachIndexed { i, f ->
+            st.clearBindings()
+            val fid = if (f.id > 0) f.id else i + 1L
+            st.bindLong(1, fid)
+            var k = 2
+            if (spatial) {
+                if (f.geom == null) st.bindNull(k) else st.bindBlob(k, GpkgGeom.encode(f.geom, 4326))
+                k++
+                f.geom?.takeIf { !it.isEmpty }?.envelopeInternal?.let { e ->
+                    env.expandToInclude(e)
+                    rt?.let { r -> r.clearBindings(); r.bindLong(1, fid); r.bindDouble(2, e.minX); r.bindDouble(3, e.maxX); r.bindDouble(4, e.minY); r.bindDouble(5, e.maxY); r.executeInsert() }
+                }
+            }
+            fields.forEachIndexed { j, fd -> bind(st, k + j, fd.type, f.attrs[fd.name]) }
+            st.executeInsert()
+        }
+        return env
+    }
+
+    private class Meta(val kind: GeomKind, val fields: List<FieldDef>)
+
+    private fun metaOf(table: String): Meta = db.rawQuery("SELECT kind, fields_json FROM msg_layers WHERE table_name=?", arrayOf(table)).use {
+        if (!it.moveToFirst()) throw IllegalArgumentException("الطبقة غير موجودة")
+        Meta(GeomKind.valueOf(it.getString(0)), fieldsFrom(it.getString(1)))
+    }
+
+    /** يعيد حساب غلاف الطبقة في gpkg_contents بعد التعديل */
+    private fun refreshBounds(table: String, kind: GeomKind) {
+        if (kind == GeomKind.NONE) return
+        val rt = q("rtree_${table}_geom")
+        val has = db.rawQuery("SELECT 1 FROM sqlite_master WHERE name=?", arrayOf("rtree_${table}_geom")).use { it.moveToFirst() }
+        var b: DoubleArray? = null
+        if (has) db.rawQuery("SELECT MIN(minx),MIN(miny),MAX(maxx),MAX(maxy) FROM $rt", null).use { c -> if (c.moveToFirst() && !c.isNull(0)) b = doubleArrayOf(c.getDouble(0), c.getDouble(1), c.getDouble(2), c.getDouble(3)) }
+        else {
+            val env = Envelope()
+            db.rawQuery("SELECT geom FROM ${q(table)}", null).use { c -> while (c.moveToNext()) GpkgGeom.decode(c.getBlob(0))?.let { env.expandToInclude(it.envelopeInternal) } }
+            if (!env.isNull) b = doubleArrayOf(env.minX, env.minY, env.maxX, env.maxY)
+        }
+        val cv = ContentValues()
+        val bb = b
+        if (bb == null) { cv.putNull("min_x"); cv.putNull("min_y"); cv.putNull("max_x"); cv.putNull("max_y") }
+        else { cv.put("min_x", bb[0]); cv.put("min_y", bb[1]); cv.put("max_x", bb[2]); cv.put("max_y", bb[3]) }
+        cv.put("last_change", now())
+        db.update("gpkg_contents", cv, "table_name=?", arrayOf(table))
+    }
+
+    /**
+     * تعديل ذري: حذف معالم بمعرفاتها ثم إدراج/استبدال معالم. المعالم بمعرف ≤ 0 تأخذ معرفاً جديداً.
+     * يعيد المعالم المحفوظة بمعرفاتها الفعلية.
+     */
+    fun applyEdit(table: String, delete: List<Long>, upsert: List<Feature>): List<Feature> {
+        val m = metaOf(table)
+        val spatial = m.kind != GeomKind.NONE
+        val saved = ArrayList<Feature>()
+        db.beginTransaction()
+        try {
+            val rt = "rtree_${table}_geom"
+            val hasRt = spatial && db.rawQuery("SELECT 1 FROM sqlite_master WHERE name=?", arrayOf(rt)).use { it.moveToFirst() }
+            for (id in delete) {
+                db.execSQL("DELETE FROM ${q(table)} WHERE fid=?", arrayOf<Any>(id))
+                if (hasRt) db.execSQL("DELETE FROM ${q(rt)} WHERE id=?", arrayOf<Any>(id))
+            }
+            val cols = (if (spatial) listOf("fid", "geom") else listOf("fid")) + m.fields.map { it.name }
+            val withId = db.compileStatement("INSERT OR REPLACE INTO ${q(table)}(${cols.joinToString(",") { q(it) }}) VALUES(${cols.joinToString(",") { "?" }})")
+            val noId = db.compileStatement("INSERT INTO ${q(table)}(${cols.drop(1).joinToString(",") { q(it) }}) VALUES(${cols.drop(1).joinToString(",") { "?" }})")
+            for (f in upsert) {
+                val st = if (f.id > 0) withId else noId
+                st.clearBindings()
+                var k = 1
+                if (f.id > 0) st.bindLong(k++, f.id)
+                if (spatial) { if (f.geom == null || f.geom.isEmpty) st.bindNull(k) else st.bindBlob(k, GpkgGeom.encode(f.geom, 4326)); k++ }
+                m.fields.forEachIndexed { j, fd -> bind(st, k + j, fd.type, f.attrs[fd.name]) }
+                val id = st.executeInsert()
+                if (hasRt) {
+                    db.execSQL("DELETE FROM ${q(rt)} WHERE id=?", arrayOf<Any>(id))
+                    f.geom?.takeIf { !it.isEmpty }?.envelopeInternal?.let { e ->
+                        db.execSQL("INSERT INTO ${q(rt)}(id,minx,maxx,miny,maxy) VALUES(?,?,?,?,?)", arrayOf<Any>(id, e.minX, e.maxX, e.minY, e.maxY))
+                    }
+                }
+                saved.add(Feature(id, f.geom, f.attrs))
+            }
+            refreshBounds(table, m.kind)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        return saved
+    }
+
+    /** يعيد بناء جدول الطبقة بحقول جديدة؛ [conv] يحول خصائص كل معلم من القديمة إلى الجديدة */
+    private fun rebuild(table: String, newFields: List<FieldDef>, conv: (Map<String, Any?>) -> Map<String, Any?>) {
+        val m = metaOf(table)
+        val old = features(table)
+        val spatial = m.kind != GeomKind.NONE
+        db.beginTransaction()
+        try {
+            db.execSQL("DROP TABLE IF EXISTS ${q("rtree_${table}_geom")}")
+            db.execSQL("DROP TABLE ${q(table)}")
+            db.execSQL("DELETE FROM gpkg_extensions WHERE table_name=?", arrayOf(table))
+            writeTable(table, spatial, newFields, old.map { Feature(it.id, it.geom, conv(it.attrs)) })
+            db.execSQL("UPDATE msg_layers SET fields_json=? WHERE table_name=?", arrayOf(fieldsJson(newFields), table))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun addField(table: String, f: FieldDef) {
+        val m = metaOf(table)
+        val name = LayerBuilder.uniqueNames(m.fields.map { it.name } + f.name).last()
+        rebuild(table, m.fields + FieldDef(name, f.type)) { it }
+        log("إضافة حقل", "$table: $name (${f.type})")
+    }
+
+    fun deleteField(table: String, name: String) {
+        val m = metaOf(table)
+        rebuild(table, m.fields.filter { it.name != name }) { it }
+        log("حذف حقل", "$table: $name")
+    }
+
+    fun renameField(table: String, old: String, new: String) {
+        val m = metaOf(table)
+        val nn = LayerBuilder.uniqueNames(m.fields.map { if (it.name == old) new else it.name })[m.fields.indexOfFirst { it.name == old }]
+        rebuild(table, m.fields.map { if (it.name == old) FieldDef(nn, it.type) else it }) { a -> a.mapKeys { if (it.key == old) nn else it.key } }
+        log("إعادة تسمية حقل", "$old → $nn")
+    }
+
+    /** تحويل نوع الحقل؛ القيم التي لا تتحول تصبح فارغة (يُحصى عددها في السجل) */
+    fun changeFieldType(table: String, name: String, type: FieldType): Int {
+        val m = metaOf(table)
+        var lost = 0
+        rebuild(table, m.fields.map { if (it.name == name) FieldDef(name, type) else it }) { a ->
+            val v = a[name]
+            val c: Any? = if (v == null) null else when (type) {
+                FieldType.INTEGER -> (v as? Number)?.toLong() ?: v.toString().trim().toLongOrNull()
+                FieldType.REAL -> (v as? Number)?.toDouble() ?: v.toString().trim().replace(',', '.').toDoubleOrNull()
+                FieldType.BOOL -> if (v is Boolean) v else if (v is Number) v.toDouble() != 0.0 else v.toString().lowercase().let { if (it in setOf("true", "1", "نعم")) true else if (it in setOf("false", "0", "لا")) false else null }
+                else -> v.toString()
+            }
+            if (v != null && c == null) lost++
+            a + (name to c)
+        }
+        log("تغيير نوع حقل", "$name → $type (قيم لم تتحول: $lost)")
+        return lost
+    }
+
+    fun clearHistoryNote(note: String) { log("تحرير", note) }
 
     /** يفرغ أي سجل معلق في الملف الرئيسي ليصبح الملف وحده كاملاً قبل النسخ والتصدير */
     fun flush() { db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }

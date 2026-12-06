@@ -153,7 +153,7 @@ class FormatsTest {
     }
 
     @Test fun unsupportedFormatsAreReportedHonestly() {
-        val out = Importer.parse(listOf(SourceFile("data.xlsx", ByteArray(4)), SourceFile("x.gdb", ByteArray(1))))
+        val out = Importer.parse(listOf(SourceFile("data.dxf", ByteArray(4)), SourceFile("x.gdb", ByteArray(1))))
         assertTrue(out.layers.isEmpty())
         assertEquals(2, out.errors.size)
     }
