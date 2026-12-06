@@ -1,0 +1,51 @@
+name: Build GIS Native
+on:
+  push:
+    branches: [main]
+    paths: ['gis-native/**', '.github/workflows/gis-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: اختبارات الوحدة (هندسة، إسقاطات، صيغ)
+        run: gradle -p gis-native testDebugUnitTest --no-daemon --stacktrace
+      - name: رفع تقرير الاختبارات
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gis-test-report
+          path: gis-native/app/build/reports/tests/testDebugUnitTest
+      - name: بناء التطبيق
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SIGNING_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/fieldmap.p12"
+            SIGNING_STORE_FILE="$RUNNER_TEMP/fieldmap.p12" gradle -p gis-native assembleRelease --no-daemon
+            cp gis-native/app/build/outputs/apk/release/app-release.apk MassahGIS.apk
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            gradle -p gis-native assembleDebug --no-daemon
+            cp gis-native/app/build/outputs/apk/debug/app-debug.apk MassahGIS.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MassahGIS-apk
+          path: MassahGIS.apk
+      - name: نشر نسخة تجريبية (لا تستبدل الإصدار الأخير لتطبيق الويب)
+        if: env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "gis-v0.1.$GITHUB_RUN_NUMBER" MassahGIS.apk --prerelease --latest=false --title "مَسّاح GIS الوطني (أصلي) 0.1.$GITHUB_RUN_NUMBER — المرحلة A" --notes "$(git log -1 --pretty=%s)"

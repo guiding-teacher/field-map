@@ -2,6 +2,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['gis-native/**', 'docs/**', '.github/workflows/gis-native.yml']
   workflow_dispatch:
 permissions:
   contents: write

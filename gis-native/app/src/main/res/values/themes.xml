@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Massah" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#0B3B46</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+</resources>
