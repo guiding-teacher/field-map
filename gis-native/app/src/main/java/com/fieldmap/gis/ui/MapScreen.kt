@@ -180,7 +180,7 @@ fun MapScreen(vm: AppViewModel) {
                 MapBtn("🗺️ خريطة الأساس") { showMore = true }
                 DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
                     listOf("osm" to "OpenStreetMap", "topo" to "طبوغرافية (OpenTopoMap)", "none" to "بدون خلفية (دون إنترنت)").forEach { (k, v) ->
-                        DropdownMenuItem(text = { Text((if (vm.basemap == k) "✔ " else "") + v) }, onClick = { showMore = false; vm.setBasemap(k) })
+                        DropdownMenuItem(text = { Text((if (vm.basemap == k) "✔ " else "") + v) }, onClick = { showMore = false; vm.chooseBasemap(k) })
                     }
                 }
             }

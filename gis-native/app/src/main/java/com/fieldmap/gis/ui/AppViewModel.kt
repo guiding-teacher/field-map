@@ -67,7 +67,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun savedCamera(): DoubleArray? = if (prefs.contains("cam_lat")) doubleArrayOf(prefs.getFloat("cam_lat", 0f).toDouble(), prefs.getFloat("cam_lng", 0f).toDouble(), prefs.getFloat("cam_zoom", 5f).toDouble()) else null
     fun saveCamera(lat: Double, lng: Double, zoom: Double) { prefs.edit().putFloat("cam_lat", lat.toFloat()).putFloat("cam_lng", lng.toFloat()).putFloat("cam_zoom", zoom.toFloat()).apply() }
-    fun setBasemap(b: String) { basemap = b; prefs.edit().putString("basemap", b).apply() }
+    fun chooseBasemap(b: String) { basemap = b; prefs.edit().putString("basemap", b).apply() }
 
     private fun work(label: String? = null, block: suspend () -> Unit) {
         viewModelScope.launch(io) {
